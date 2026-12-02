@@ -1,0 +1,2153 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>마인크래프트 블록 픽셀아트 변환기</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3f4f6; --panel: #ffffff; --panel2: #f8f9fb; --text: #1c2026; --muted: #5d6672; --line: #dde1e6;
+  --accent: #2f7d32; --accent-hover: #276a2a; --accent-text: #ffffff; --accent-soft: #e4f2e4;
+  --info-bg: #e8f1fd; --info-text: #174a8b; --warn-bg: #fff5d6; --warn-text: #6e5200; --err-bg: #fde8e8; --err-text: #9b1c1c;
+  --checker: #e8eaed; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131518; --panel: #1d2024; --panel2: #24282d; --text: #e6e8eb; --muted: #9aa3ad; --line: #343940;
+    --accent: #58b25c; --accent-hover: #6cc470; --accent-text: #0b1a0c; --accent-soft: #1f3420;
+    --info-bg: #162a43; --info-text: #a3c9f7; --warn-bg: #3a3011; --warn-text: #f1d27c; --err-bg: #3e1b1b; --err-text: #f6a8a8;
+    --checker: #2a2e33; --shadow: 0 1px 2px rgba(0,0,0,.4);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+header { padding: 20px 16px 4px; max-width: 1400px; margin: 0 auto; }
+header h1 { margin: 0; font-size: 1.45rem; letter-spacing: -.01em; }
+header p { margin: 4px 0 0; color: var(--muted); font-size: .92rem; }
+main { max-width: 1400px; margin: 0 auto; padding: 12px 16px 40px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+main > *, aside > * { min-width: 0; }
+@media (min-width: 1000px) { main { grid-template-columns: 370px minmax(0, 1fr); align-items: start; } aside { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; } }
+aside { display: grid; gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
+.card h2 { font-size: .98rem; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card h2 small { font-weight: normal; color: var(--muted); font-size: .8rem; }
+.drop { border: 2px dashed var(--line); border-radius: 10px; padding: 18px 12px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; background: var(--panel2); }
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop strong { display: block; font-size: 1rem; }
+.drop span { color: var(--muted); font-size: .85rem; }
+.drop:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.srcrow { display: none; gap: 10px; align-items: center; margin-top: 10px; }
+.srcrow.show { display: flex; }
+.srcrow img { width: 64px; height: 64px; object-fit: contain; background: var(--checker); border-radius: 6px; flex: none; }
+.srcrow div { font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; cursor: pointer; }
+.seg button, .btn { border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 8px; padding: 6px 11px; font-size: .88rem; }
+.seg button:hover, .btn:hover { border-color: var(--accent); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { background: var(--accent-hover); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.custom { display: none; margin-top: 10px; gap: 8px; align-items: center; flex-wrap: wrap; }
+.custom.show { display: flex; }
+.custom input[type=number] { width: 80px; font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); }
+.custom input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+.note { font-size: .84rem; color: var(--muted); margin: 8px 0 0; }
+.sizeinfo { margin-top: 10px; font-size: .9rem; font-weight: 600; color: var(--accent); min-height: 1.4em; }
+.field-err { color: var(--err-text); font-size: .84rem; width: 100%; }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.checks label, .opt { display: flex; gap: 7px; align-items: center; font-size: .9rem; cursor: pointer; padding: 2px 0; }
+input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none; }
+.opts { display: grid; gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.count { font-size: .84rem; color: var(--muted); margin-top: 8px; }
+.msg { border-radius: 8px; padding: 9px 11px; font-size: .88rem; margin-top: 10px; }
+.msg:empty { display: none; }
+.msg.info { background: var(--info-bg); color: var(--info-text); }
+.msg.warn { background: var(--warn-bg); color: var(--warn-text); }
+.msg.error { background: var(--err-bg); color: var(--err-text); }
+details summary { cursor: pointer; font-size: .88rem; color: var(--muted); margin-top: 8px; }
+.palgrid { display: grid; grid-template-columns: 1fr; gap: 2px; max-height: 280px; overflow: auto; margin-top: 6px; font-size: .82rem; }
+.palgrid div { display: flex; gap: 6px; align-items: center; }
+.palgrid i, .sw { display: inline-block; width: 18px; height: 18px; border-radius: 3px; border: 1px solid rgba(127,127,127,.4); flex: none; }
+.palgrid em { color: var(--muted); font-style: normal; margin-left: auto; padding-left: 6px; }
+.result { display: grid; gap: 16px; min-width: 0; }
+.empty { text-align: center; padding: 56px 16px; color: var(--muted); }
+.empty b { display: block; color: var(--text); font-size: 1.05rem; margin-bottom: 4px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.toolbar .stats { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .9rem; }
+.stats b { font-variant-numeric: tabular-nums; }
+/* 보기 칸: 이 안에서만 확대·축소·이동 */
+.viewer { position: relative; height: clamp(320px, 68vh, 1000px); background: var(--checker); border-radius: 8px; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.viewer.grabbing { cursor: grabbing; }
+#out { position: absolute; left: 0; top: 0; transform-origin: 0 0; image-rendering: pixelated; image-rendering: crisp-edges; max-width: none; }
+.vctrl { position: absolute; right: 10px; top: 10px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; z-index: 2; }
+.vbtn { min-width: 36px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(0,0,0,.18); background: rgba(255,255,255,.94); color: #111; font-weight: 700; font-size: .9rem; box-shadow: 0 1px 4px rgba(0,0,0,.18); cursor: pointer; }
+.vbtn:hover { background: #fff; border-color: var(--accent); }
+.vbtn[hidden] { display: none; }
+.vbtn.exit { background: #2f7d32; color: #fff; border-color: #2f7d32; }
+.vinfo { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); z-index: 2; background: rgba(20,22,25,.72); color: #fff; font-size: .78rem; padding: 4px 8px; border-radius: 6px; pointer-events: none; }
+/* 크게 보기: 그림만 화면 전체에 */
+body.fullview { overflow: hidden; }
+body.fullview .viewer { position: fixed; inset: 0; height: auto; z-index: 50; border-radius: 0; margin: 0 !important; background: #17191c; }
+.hoverinfo { font-size: .88rem; color: var(--muted); margin-top: 8px; min-height: 1.4em; }
+.tip { position: fixed; z-index: 100; pointer-events: none; background: rgba(20,22,25,.92); color: #fff; font-size: .82rem; padding: 5px 8px; border-radius: 6px; display: none; white-space: nowrap; }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+th { font-size: .8rem; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.face { color: var(--muted); font-size: .82rem; white-space: nowrap; }
+td canvas { display: block; width: 22px; height: 22px; image-rendering: pixelated; border-radius: 3px; }
+.busy { opacity: .55; pointer-events: none; }
+.viewbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 10px; }
+.viewbar .seg button { padding: 4px 10px; }
+.zoomhint { font-size: .82rem; color: var(--muted); }
+.hlbar { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-top: 10px; background: var(--info-bg); color: var(--info-text); border-radius: 8px; padding: 6px 10px; font-size: .88rem; }
+.hlbar[hidden] { display: none; }
+#matBody tr { cursor: pointer; }
+#matBody tr:hover td { background: var(--panel2); }
+#matBody tr.hl td { background: var(--accent-soft); }
+td.no, th.no { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; width: 1%; white-space: nowrap; }
+td.lv { font-size: .8rem; white-space: nowrap; }
+.lv0, .lv1 { color: var(--accent); } .lv2 { color: var(--muted); } .lv3, .lv4 { color: var(--err-text); }
+.dither { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.dither .lbl { font-size: .9rem; font-weight: 600; margin-bottom: 6px; }
+.dither .lbl small { font-weight: normal; color: var(--muted); font-size: .8rem; }
+.ease { margin: 0 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.ease .lbl { font-size: .9rem; font-weight: 600; margin-bottom: 6px; }
+.spinner { font-size: .85rem; color: var(--muted); }
+@media (max-width: 520px) { .checks { grid-template-columns: 1fr 1fr; } td.face, th.face, td.lv, th.lv { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>마인크래프트 블록 픽셀아트 변환기</h1>
+  <p>사진을 올리면 마인크래프트 블록으로 바꿔 드려요. 모든 처리는 이 브라우저 안에서만 이루어져요.</p>
+</header>
+<main>
+  <aside>
+    <section class="card">
+      <h2>1. 사진 올리기</h2>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="사진 선택">
+        <strong>여기로 사진을 끌어다 놓거나 클릭하세요</strong>
+        <span>JPG · PNG · GIF · WEBP · BMP</span>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+      <div class="srcrow" id="srcRow"><img id="srcThumb" alt="원본 미리보기"><div id="srcInfo"></div></div>
+      <div class="msg" id="loadMsg"></div>
+    </section>
+
+    <section class="card">
+      <h2>2. 크기 <small>긴 변 기준 칸 수</small></h2>
+      <div class="seg" id="sizeBtns">
+        <button data-mode="auto" aria-pressed="true">자동</button>
+        <button data-mode="coarse" aria-pressed="false">투박하게 (64)</button>
+        <button data-mode="normal" aria-pressed="false">보통 (128)</button>
+        <button data-mode="fine" aria-pressed="false">자세하게 (256)</button>
+        <button data-mode="ultra" aria-pressed="false">아주 자세하게 (512)</button>
+        <button data-mode="custom" aria-pressed="false">직접 입력</button>
+      </div>
+      <div class="custom" id="customBox">
+        <label for="customNum">가로 칸 수</label>
+        <input type="number" id="customNum" min="64" max="512" step="1" value="128">
+        <input type="range" id="customRange" min="64" max="512" step="1" value="128" aria-label="가로 칸 수">
+        <div class="field-err" id="customErr"></div>
+      </div>
+      <div class="sizeinfo" id="sizeInfo"></div>
+      <div class="dither" id="smoothRow">
+        <div class="lbl">색 전환 부드럽게 <small>그라데이션에 중간 색 블록을 계단처럼 사용</small></div>
+        <div class="custom show">
+          <label for="smoothStr">세기</label>
+          <input type="range" id="smoothStr" min="0" max="100" step="5" value="50" aria-label="색 전환 부드럽게 세기">
+          <span id="smoothVal">50%</span>
+        </div>
+        <p class="note" id="smoothNote">남색 → 짙은 파랑 → 파랑 → 하늘색처럼 사이 색을 채워요. 원본의 진짜 윤곽은 그대로 둬요. 0%면 꺼져요.</p>
+      </div>
+      <div class="dither">
+        <div class="lbl">디더링 <small>그라데이션을 블록을 섞어서 표현</small></div>
+        <div class="seg" id="ditherBtns">
+          <button data-dither="off" aria-pressed="true">끄기</button>
+          <button data-dither="pattern" aria-pressed="false">패턴 (깔끔·추천)</button>
+          <button data-dither="diffuse" aria-pressed="false">자연스럽게</button>
+        </div>
+        <div class="custom" id="ditherBox">
+          <label for="ditherStr">세기</label>
+          <input type="range" id="ditherStr" min="10" max="100" step="5" value="60" aria-label="디더링 세기">
+          <span id="ditherStrVal">60%</span>
+        </div>
+        <p class="note" id="ditherNote"></p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>3. 사용할 블록 <small id="palCount"></small></h2>
+      <div class="presets">
+        <button class="btn" id="presetAll">전체 블록</button>
+        <button class="btn" id="presetEasy">쉬운 블록만 (땅·돌·나무·양털·콘크리트·테라코타)</button>
+        <button class="btn" id="presetColor">색 블록만 (양털·콘크리트·테라코타)</button>
+      </div>
+      <div class="ease">
+        <div class="lbl">구하기 쉬운 블록 우선</div>
+        <div class="seg" id="easeBtns">
+          <button data-ease="off" aria-pressed="false">끄기 (색만)</button>
+          <button data-ease="low" aria-pressed="false">약하게</button>
+          <button data-ease="mid" aria-pressed="true">보통</button>
+          <button data-ease="high" aria-pressed="false">강하게</button>
+        </div>
+        <p class="note">쉬운 블록 = 땅·돌·네더 돌(광석 제외), 나무, 양털, 콘크리트, 테라코타. 쉬운 블록끼리는 색으로만 고르기 때문에 강도를 바꿔도 그대로예요. 다이아몬드 블록 같은 어려운 블록이 가장 비슷할 때만, 강도가 셀수록 비슷한 색의 쉬운 블록으로 바꿔요.</p>
+      </div>
+      <div class="checks" id="catBox"></div>
+      <div class="opts">
+        <label class="opt"><input type="checkbox" id="optGravity"> 중력 블록 포함 (모래·자갈·콘크리트 가루)</label>
+        <label class="opt"><input type="checkbox" id="optEasy"> 쉬운 블록만 (땅·돌·나무·양털·콘크리트·테라코타)</label>
+        <label class="opt"><input type="checkbox" id="optBusy"> 무늬가 강한 블록 제외 (TNT·과녁·발광석)</label>
+      </div>
+      <div class="msg" id="palMsg"></div>
+      <details id="palDetails"><summary>사용 중인 블록 목록 보기 (기준 면 포함)</summary><div class="palgrid" id="palGrid"></div></details>
+    </section>
+
+    <section class="card">
+      <h2>4. 실제 텍스처 <small>선택 사항</small></h2>
+      <p class="note" style="margin-top:0">마인크래프트 리소스의 <b>assets/minecraft/textures/block</b> 폴더를 고르면, 실제 텍스처로 색을 다시 계산하고 결과도 텍스처로 그려요. 파일은 이 컴퓨터 밖으로 나가지 않아요.</p>
+      <div class="presets" style="margin:8px 0 0">
+        <button class="btn" id="texBtn">마인크래프트 텍스처 폴더 불러오기</button>
+        <button class="btn" id="texReset" hidden>내장 색으로 되돌리기</button>
+      </div>
+      <input type="file" id="texInput" webkitdirectory directory multiple hidden>
+      <div class="msg" id="texMsg"></div>
+    </section>
+  </aside>
+
+  <div class="result">
+    <section class="card" id="resultCard">
+      <div class="empty" id="emptyState"><b>아직 변환할 사진이 없어요</b>왼쪽에서 사진을 올리면 바로 블록 그림으로 바뀌어요.</div>
+      <div id="resultBody" hidden>
+        <div class="toolbar">
+          <div class="stats" id="stats"></div>
+          <div class="presets" style="margin:0">
+            <button class="btn primary" id="dlPng" title="번호가 들어간 그림과 아래쪽 블록 번호표를 한 장으로 저장해요">PNG 한 장으로 다운로드 (번호표 포함)</button>
+            <button class="btn" id="dlZip" hidden title="휴대폰처럼 큰 이미지를 못 여는 기기용: 64×64칸 구역으로 나눠 ZIP으로 저장해요">구역별로 나눠 받기 (ZIP)</button>
+          </div>
+        </div>
+        <div class="msg" id="resultMsg"></div>
+        <div class="viewbar">
+          <label class="opt"><input type="checkbox" id="optNum" checked> 블록 번호 표시</label>
+          <label class="opt"><input type="checkbox" id="optGrid" checked> 격자선 (10칸마다 빨간 선)</label>
+          <span class="zoomhint" id="zoomHint"></span>
+        </div>
+        <div class="hlbar" id="hlBar" hidden><span id="hlText"></span><button class="btn" id="hlClear">강조 해제</button></div>
+        <div class="viewer" id="viewer" style="margin-top:10px">
+          <canvas id="out" width="16" height="16"></canvas>
+          <div class="vctrl">
+            <button class="vbtn" id="zOut" title="축소 (− 키)" aria-label="축소">−</button>
+            <button class="vbtn" id="zIn" title="확대 (+ 키)" aria-label="확대">+</button>
+            <button class="vbtn" id="zFit" title="화면에 맞추기 (0 키)">맞추기</button>
+            <button class="vbtn" id="zFull" title="다른 화면은 숨기고 그림만 크게 보기">⛶ 크게 보기</button>
+            <button class="vbtn exit" id="zExit" hidden title="원래 화면으로 돌아가기 (Esc 키)">✕ 원래대로 (Esc)</button>
+          </div>
+          <div class="vinfo"><span id="zoomLevel">100%</span> · 휠·두 손가락: 확대/축소 · 드래그: 이동 · 더블클릭: 2배</div>
+        </div>
+        <div class="hoverinfo" id="hoverInfo">그림 위에 마우스를 올리면(또는 터치하면) 칸 좌표와 블록 이름이 보여요.</div>
+      </div>
+    </section>
+
+    <section class="card" id="matCard" hidden>
+      <h2><span>재료 목록 <small>번호를 누르면 그림에서 위치를 강조해요</small></span> <button class="btn" id="dlCsv">CSV로 저장</button></h2>
+      <div class="stats" id="matStats" style="display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.9rem;margin-bottom:8px"></div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="no">번호</th><th>견본</th><th>블록</th><th class="face">기준 면</th><th class="lv">구하기</th><th class="num">개수</th><th class="num">세트 환산</th></tr></thead>
+          <tbody id="matBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   조절 가능한 상수
+   ========================================================= */
+const AUTO_PHOTO_THRESHOLD = 2.0;   // 사진 자동 크기: 줄였다 키운 이미지와 원본의 평균 Lab 색 차이(ΔE)가 이 값 이하인 가장 작은 크기를 고름
+const PHOTO_CANDIDATES = [64, 96, 128, 192, 256, 384, 512]; // 사진 자동 크기 후보 (긴 변 칸 수)
+const SIZE_MIN = 64, SIZE_MAX = 512; // 크기 선택 범위
+const PRESET_SIZES = { coarse: 64, normal: 128, fine: 256, ultra: 512 };
+const DOT_EDGE_DE = 10;             // 도트 감지: 이웃 픽셀 Lab 차이가 이 값보다 크면 "색이 바뀐 경계"
+const DOT_MIN_FRACTION = 0.9;       // 도트 감지: 경계의 이 비율 이상이 같은 격자 위에 있어야 도트 그림으로 판단
+const DOT_MIN_EDGES = 24;           // 도트 감지: 최소 경계 개수
+const DOT_MAX_CELLS = 512;          // 도트 그림이라도 칸 수가 이보다 크면 사진 방식으로 처리
+const ANALYSIS_SIZE = 768;          // 사진 자동 크기 분석용 작업 해상도 (긴 변)
+const MAX_SOURCE = 4096;            // 너무 큰 사진은 이 크기로 줄여서 처리
+const BUSY_SD = 100;                // 텍스처 색 표준편차가 이보다 크면 "무늬가 강한 블록"
+const WARN_BLOCKS = 20000;          // 총 블록 수 경고 기준
+const TARGET_PX = 1024, MIN_CELL = 4, MAX_CANVAS = 8192;
+const MAX_AREA = 16000000;          // 화면용 캔버스 최대 픽셀 수 (모바일 브라우저 한도)
+const EXPORT_MAX_AREA = 60000000, EXPORT_MAX_SIDE = 16000; // 저장용 PNG 한도 (번호가 읽히도록 더 크게)
+const NUM_CELL = 24;                // 번호 표시 때 한 칸 최소 크기(px)
+const GRID_MAJOR = 10;              // 굵은 격자선 간격(칸)
+const GRASS_TINT = [145, 189, 89];  // 잔디 블록 윗면: 평원 생물군계 색
+
+/* =========================================================
+   구하기 쉬운 블록 우선
+   ■ 쉬운 블록 = 모든 땅 블록(흙류·자갈·모래·여러 돌·네더 돌, 광석 제외), 모든 나무 블록,
+     모든 양털·콘크리트·테라코타. 쉬운 블록끼리는 차별 없이 "색"으로만 고름.
+   ■ 1단계: 순수 Lab 거리(ΔE)로 가장 가까운 블록을 찾음.
+           그게 쉬운 블록이면 그대로 확정 → 강도를 바꿔도 쉬운 블록 부분은 절대 안 바뀜.
+   ■ 2단계: 가장 가까운 블록이 "어려운 블록"일 때만 다시 고름.
+           점수 = √((kL·ΔL)² + Δa² + Δb²) + w × 난이도 (쉬운 블록 난이도 = 0)
+           kL < 1 → 색상(hue)은 지키고 밝기를 먼저 양보 (다이아몬드 블록 → 흰 자작나무 X, 청록색 양털 O)
+   ========================================================= */
+const EASE = {
+  off:  { w: 0,   kL: 1 },    // 색만 봄
+  low:  { w: 1.5, kL: 0.9 },
+  mid:  { w: 4,   kL: 0.65 },
+  high: { w: 7,   kL: 0.5 },
+};
+const COST_LABELS = ['쉬움', '보통', '어려움', '매우 어려움'];
+const costLevel = b => b.easy ? 0 : b.cost <= 4 ? 1 : b.cost <= 7 ? 2 : 3;
+// 쉬운 블록 목록 (색 블록·유광 테라코타·나무 카테고리는 전부 쉬움)
+const EASY_EXTRA = new Set((
+  // 돌 (금 박힌 흑암은 광석 성격이라 제외)
+  'stone smooth_stone cobblestone mossy_cobblestone stone_bricks mossy_stone_bricks cracked_stone_bricks chiseled_stone_bricks ' +
+  'andesite polished_andesite diorite polished_diorite granite polished_granite deepslate cobbled_deepslate polished_deepslate ' +
+  'deepslate_bricks cracked_deepslate_bricks deepslate_tiles cracked_deepslate_tiles chiseled_deepslate calcite tuff polished_tuff ' +
+  'tuff_bricks chiseled_tuff chiseled_tuff_bricks dripstone_block basalt_side polished_basalt_side smooth_basalt blackstone ' +
+  'polished_blackstone polished_blackstone_bricks cracked_polished_blackstone_bricks chiseled_polished_blackstone ' +
+  'sandstone sandstone_top cut_sandstone chiseled_sandstone red_sandstone red_sandstone_top cut_red_sandstone chiseled_red_sandstone ' +
+  'end_stone end_stone_bricks bricks mud_bricks packed_mud ' +
+  // 흙·땅
+  'dirt coarse_dirt rooted_dirt mud clay sand red_sand gravel snow moss_block pale_moss_block mycelium_top podzol_top grass_block_top ' +
+  // 네더 돌·흙·나무
+  'netherrack nether_bricks red_nether_bricks cracked_nether_bricks chiseled_nether_bricks soul_sand soul_soil ' +
+  'crimson_nylium warped_nylium crimson_planks warped_planks crimson_stem stripped_crimson_stem warped_stem stripped_warped_stem ' +
+  // 나무로 만든 블록
+  'crafting_table_top'
+).split(/\s+/));
+const isEasyBlock = (tex, cat) => cat === 'color' || cat === 'glazed' || cat === 'wood' || EASY_EXTRA.has(tex);
+// 어려운 블록의 획득 난이도 2~10 (쉬운 블록은 모두 0으로 취급)
+const COST_TABLE = {
+  0: 'cobblestone dirt sand gravel andesite diorite granite cobbled_deepslate tuff sandstone crafting_table_top furnace_top ' +
+     'oak_planks spruce_planks birch_planks jungle_planks acacia_planks dark_oak_planks oak_log spruce_log birch_log jungle_log acacia_log dark_oak_log ' +
+     'stripped_oak_log stripped_spruce_log stripped_birch_log stripped_jungle_log stripped_acacia_log stripped_dark_oak_log',
+  1: 'stone smooth_stone polished_andesite polished_diorite polished_granite polished_deepslate deepslate_bricks deepslate_tiles polished_tuff tuff_bricks ' +
+     'stone_bricks coarse_dirt rooted_dirt red_sand snow clay terracotta sandstone_top cut_sandstone chiseled_sandstone red_sandstone hay_block_side pumpkin_side melon_side note_block',
+  2: 'cracked_stone_bricks chiseled_stone_bricks cracked_deepslate_bricks cracked_deepslate_tiles chiseled_deepslate chiseled_tuff chiseled_tuff_bricks calcite ' +
+     'mossy_cobblestone mossy_stone_bricks bricks mud packed_mud mud_bricks moss_block red_sandstone_top cut_red_sandstone chiseled_red_sandstone ' +
+     'mangrove_planks mangrove_log stripped_mangrove_log cherry_planks cherry_log stripped_cherry_log bamboo_planks bamboo_mosaic bamboo_block stripped_bamboo_block ' +
+     'dried_kelp_side bone_block_side coal_block netherrack soul_sand soul_soil basalt_side polished_basalt_side blackstone polished_blackstone ' +
+     'crimson_planks warped_planks crimson_stem stripped_crimson_stem warped_stem stripped_warped_stem',
+  3: 'polished_blackstone_bricks cracked_polished_blackstone_bricks chiseled_polished_blackstone smooth_basalt dripstone_block bookshelf beehive_side tnt_side target_side ' +
+     'iron_block raw_iron_block raw_copper_block copper_block cut_copper chiseled_copper nether_bricks cracked_nether_bricks chiseled_nether_bricks magma glowstone ' +
+     'nether_wart_block warped_wart_block obsidian quartz_block_side quartz_block_bottom quartz_bricks quartz_pillar_side chiseled_quartz_block',
+  4: 'lapis_block redstone_block redstone_lamp honey_block_side honeycomb_block exposed_copper exposed_cut_copper exposed_chiseled_copper weathered_copper ' +
+     'weathered_cut_copper weathered_chiseled_copper oxidized_copper oxidized_cut_copper oxidized_chiseled_copper red_nether_bricks shroomlight prismarine ' +
+     'prismarine_bricks ice packed_ice podzol_top grass_block_top deepslate pale_oak_planks pale_oak_log stripped_pale_oak_log',
+  5: 'amethyst_block raw_gold_block dark_prismarine crimson_nylium warped_nylium pale_moss_block red_mushroom_block brown_mushroom_block mushroom_stem sculk ' +
+     'resin_block resin_bricks chiseled_resin_bricks',
+  6: 'gold_block end_stone end_stone_bricks purpur_block purpur_pillar_side sea_lantern blue_ice mycelium_top gilded_blackstone bee_nest_side ' +
+     'coal_ore iron_ore copper_ore redstone_ore lapis_ore nether_quartz_ore nether_gold_ore',
+  7: 'deepslate_coal_ore deepslate_iron_ore deepslate_copper_ore deepslate_redstone_ore deepslate_lapis_ore gold_ore deepslate_gold_ore ' +
+     'ochre_froglight_side verdant_froglight_side pearlescent_froglight_side',
+  8: 'emerald_block sponge wet_sponge jukebox_top emerald_ore deepslate_emerald_ore diamond_ore deepslate_diamond_ore',
+  9: 'diamond_block ancient_debris_side lodestone_side',
+  10: 'netherite_block',
+};
+const COST = {};
+for (const [c, list] of Object.entries(COST_TABLE)) for (const t of list.split(/\s+/)) if (t) COST[t] = Number(c);
+function blockCost(tex) {
+  if (tex in COST) return COST[tex];
+  if (/_glazed_terracotta$/.test(tex)) return 2;                   // 테라코타 + 염료를 구워서
+  if (/_(wool|concrete|concrete_powder|terracotta)$/.test(tex)) return 1; // 염료만 있으면 됨
+  return 5;
+}
+
+const CATS = [
+  { key: 'color', label: '색 블록' }, { key: 'stone', label: '돌' }, { key: 'nature', label: '흙·자연' },
+  { key: 'wood', label: '나무' }, { key: 'mineral', label: '광물' }, { key: 'nether', label: '네더·엔드' },
+  { key: 'special', label: '특수' }, { key: 'glazed', label: '유광 테라코타' },
+];
+
+/* =========================================================
+   블록 팔레트
+   [텍스처 ID, 한글 이름, 평균 RGB, 카테고리, 기준 면, 플래그(g=중력, h=서바이벌에서 구하기 어려움), 텍스처 색 표준편차]
+   평균 RGB는 마인크래프트 Java Edition 26.3 기본 텍스처의 알파 가중 평균 색 (애니메이션 텍스처는 전체 프레임 평균).
+   ========================================================= */
+const BLOCK_DATA = [
+  ["white_wool","하얀색 양털",[234,236,237],"color","전체","",21.9],
+  ["white_concrete","하얀색 콘크리트",[207,213,214],"color","전체","",1.4],
+  ["white_concrete_powder","하얀색 콘크리트 가루",[226,227,228],"color","전체","g",14.4],
+  ["white_terracotta","하얀색 테라코타",[210,178,161],"color","전체","",3.4],
+  ["orange_wool","주황색 양털",[241,118,20],"color","전체","",19.7],
+  ["orange_concrete","주황색 콘크리트",[224,97,1],"color","전체","",1.7],
+  ["orange_concrete_powder","주황색 콘크리트 가루",[227,132,32],"color","전체","g",18.0],
+  ["orange_terracotta","주황색 테라코타",[162,84,38],"color","전체","",3.9],
+  ["magenta_wool","자홍색 양털",[190,69,180],"color","전체","",22.4],
+  ["magenta_concrete","자홍색 콘크리트",[169,48,159],"color","전체","",1.7],
+  ["magenta_concrete_powder","자홍색 콘크리트 가루",[193,84,185],"color","전체","g",17.8],
+  ["magenta_terracotta","자홍색 테라코타",[150,88,109],"color","전체","",3.9],
+  ["light_blue_wool","하늘색 양털",[58,175,217],"color","전체","",23.5],
+  ["light_blue_concrete","하늘색 콘크리트",[36,137,199],"color","전체","",1.7],
+  ["light_blue_concrete_powder","하늘색 콘크리트 가루",[74,181,213],"color","전체","g",18.6],
+  ["light_blue_terracotta","하늘색 테라코타",[113,109,138],"color","전체","",2.7],
+  ["yellow_wool","노란색 양털",[249,198,40],"color","전체","",17.4],
+  ["yellow_concrete","노란색 콘크리트",[241,175,21],"color","전체","",1.8],
+  ["yellow_concrete_powder","노란색 콘크리트 가루",[233,199,55],"color","전체","g",18.5],
+  ["yellow_terracotta","노란색 테라코타",[186,133,35],"color","전체","",3.8],
+  ["lime_wool","연두색 양털",[112,185,26],"color","전체","",15.2],
+  ["lime_concrete","연두색 콘크리트",[94,169,24],"color","전체","",1.7],
+  ["lime_concrete_powder","연두색 콘크리트 가루",[125,189,42],"color","전체","g",13.9],
+  ["lime_terracotta","연두색 테라코타",[104,118,53],"color","전체","",3.9],
+  ["pink_wool","분홍색 양털",[238,141,172],"color","전체","",29.0],
+  ["pink_concrete","분홍색 콘크리트",[214,101,143],"color","전체","",1.6],
+  ["pink_concrete_powder","분홍색 콘크리트 가루",[229,153,181],"color","전체","g",22.3],
+  ["pink_terracotta","분홍색 테라코타",[162,78,79],"color","전체","",4.0],
+  ["gray_wool","회색 양털",[63,68,72],"color","전체","",10.3],
+  ["gray_concrete","회색 콘크리트",[55,58,62],"color","전체","",1.1],
+  ["gray_concrete_powder","회색 콘크리트 가루",[77,81,85],"color","전체","g",9.8],
+  ["gray_terracotta","회색 테라코타",[58,42,36],"color","전체","",1.9],
+  ["light_gray_wool","회백색 양털",[142,142,135],"color","전체","",17.3],
+  ["light_gray_concrete","회백색 콘크리트",[125,125,115],"color","전체","",1.3],
+  ["light_gray_concrete_powder","회백색 콘크리트 가루",[155,155,148],"color","전체","g",17.1],
+  ["light_gray_terracotta","회백색 테라코타",[135,107,98],"color","전체","",2.9],
+  ["cyan_wool","청록색 양털",[21,138,145],"color","전체","",12.2],
+  ["cyan_concrete","청록색 콘크리트",[21,119,136],"color","전체","",1.3],
+  ["cyan_concrete_powder","청록색 콘크리트 가루",[37,148,157],"color","전체","g",14.4],
+  ["cyan_terracotta","청록색 테라코타",[87,91,91],"color","전체","",3.4],
+  ["purple_wool","보라색 양털",[122,42,173],"color","전체","",20.3],
+  ["purple_concrete","보라색 콘크리트",[100,32,156],"color","전체","",1.4],
+  ["purple_concrete_powder","보라색 콘크리트 가루",[132,56,178],"color","전체","g",12.7],
+  ["purple_terracotta","보라색 테라코타",[118,70,86],"color","전체","",4.0],
+  ["blue_wool","파란색 양털",[53,57,157],"color","전체","",13.4],
+  ["blue_concrete","파란색 콘크리트",[45,47,143],"color","전체","",1.3],
+  ["blue_concrete_powder","파란색 콘크리트 가루",[70,73,167],"color","전체","g",11.9],
+  ["blue_terracotta","파란색 테라코타",[74,60,91],"color","전체","",2.4],
+  ["brown_wool","갈색 양털",[114,72,41],"color","전체","",13.8],
+  ["brown_concrete","갈색 콘크리트",[96,60,32],"color","전체","",1.3],
+  ["brown_concrete_powder","갈색 콘크리트 가루",[126,85,54],"color","전체","g",13.1],
+  ["brown_terracotta","갈색 테라코타",[77,51,36],"color","전체","",2.4],
+  ["green_wool","초록색 양털",[85,110,28],"color","전체","",14.2],
+  ["green_concrete","초록색 콘크리트",[73,91,36],"color","전체","",1.3],
+  ["green_concrete_powder","초록색 콘크리트 가루",[97,119,45],"color","전체","g",11.7],
+  ["green_terracotta","초록색 테라코타",[76,83,42],"color","전체","",2.5],
+  ["red_wool","빨간색 양털",[161,39,35],"color","전체","",12.9],
+  ["red_concrete","빨간색 콘크리트",[142,33,33],"color","전체","",1.6],
+  ["red_concrete_powder","빨간색 콘크리트 가루",[168,54,51],"color","전체","g",11.5],
+  ["red_terracotta","빨간색 테라코타",[143,61,47],"color","전체","",3.8],
+  ["black_wool","검은색 양털",[21,21,26],"color","전체","",13.2],
+  ["black_concrete","검은색 콘크리트",[8,10,15],"color","전체","",1.9],
+  ["black_concrete_powder","검은색 콘크리트 가루",[25,27,32],"color","전체","g",13.6],
+  ["black_terracotta","검은색 테라코타",[37,23,16],"color","전체","",1.7],
+  ["terracotta","테라코타",[152,94,68],"color","전체","",3.2],
+  ["white_glazed_terracotta","하얀색 유광 테라코타",[188,212,203],"glazed","윗면(무늬)","",120.9],
+  ["orange_glazed_terracotta","주황색 유광 테라코타",[155,147,92],"glazed","윗면(무늬)","",139.7],
+  ["magenta_glazed_terracotta","자홍색 유광 테라코타",[208,100,192],"glazed","윗면(무늬)","",53.2],
+  ["light_blue_glazed_terracotta","하늘색 유광 테라코타",[95,165,209],"glazed","윗면(무늬)","",107.4],
+  ["yellow_glazed_terracotta","노란색 유광 테라코타",[234,192,89],"glazed","윗면(무늬)","",83.7],
+  ["lime_glazed_terracotta","연두색 유광 테라코타",[163,198,55],"glazed","윗면(무늬)","",84.4],
+  ["pink_glazed_terracotta","분홍색 유광 테라코타",[235,155,182],"glazed","윗면(무늬)","",40.1],
+  ["gray_glazed_terracotta","회색 유광 테라코타",[83,90,94],"glazed","윗면(무늬)","",57.3],
+  ["light_gray_glazed_terracotta","회백색 유광 테라코타",[144,166,168],"glazed","윗면(무늬)","",83.2],
+  ["cyan_glazed_terracotta","청록색 유광 테라코타",[52,119,125],"glazed","윗면(무늬)","",85.7],
+  ["purple_glazed_terracotta","보라색 유광 테라코타",[110,48,152],"glazed","윗면(무늬)","",72.0],
+  ["blue_glazed_terracotta","파란색 유광 테라코타",[47,65,139],"glazed","윗면(무늬)","",69.3],
+  ["brown_glazed_terracotta","갈색 유광 테라코타",[120,106,86],"glazed","윗면(무늬)","",78.7],
+  ["green_glazed_terracotta","초록색 유광 테라코타",[117,142,67],"glazed","윗면(무늬)","",88.3],
+  ["red_glazed_terracotta","빨간색 유광 테라코타",[182,60,53],"glazed","윗면(무늬)","",43.4],
+  ["black_glazed_terracotta","검은색 유광 테라코타",[68,30,32],"glazed","윗면(무늬)","",58.2],
+  ["stone","돌",[126,126,126],"stone","전체","",18.7],
+  ["smooth_stone","매끄러운 돌",[159,159,159],"stone","전체","",31.2],
+  ["cobblestone","조약돌",[128,127,128],"stone","전체","",50.9],
+  ["mossy_cobblestone","이끼 낀 조약돌",[110,118,95],"stone","전체","",49.0],
+  ["stone_bricks","석재 벽돌",[122,122,122],"stone","전체","",32.8],
+  ["mossy_stone_bricks","이끼 낀 석재 벽돌",[115,121,105],"stone","전체","",39.9],
+  ["cracked_stone_bricks","금 간 석재 벽돌",[118,118,118],"stone","전체","",32.8],
+  ["chiseled_stone_bricks","조각된 석재 벽돌",[120,119,120],"stone","전체","",39.1],
+  ["andesite","안산암",[136,136,137],"stone","전체","",27.3],
+  ["polished_andesite","윤나는 안산암",[132,135,134],"stone","전체","",36.3],
+  ["diorite","섬록암",[189,188,189],"stone","전체","",60.1],
+  ["polished_diorite","윤나는 섬록암",[193,193,195],"stone","전체","",58.8],
+  ["granite","화강암",[149,103,86],"stone","전체","",37.3],
+  ["polished_granite","윤나는 화강암",[154,107,89],"stone","전체","",37.8],
+  ["cobbled_deepslate","심층암 조약돌",[77,77,81],"stone","전체","",35.4],
+  ["polished_deepslate","윤나는 심층암",[72,73,73],"stone","전체","",35.0],
+  ["deepslate_bricks","심층암 벽돌",[71,71,71],"stone","전체","",38.2],
+  ["cracked_deepslate_bricks","금 간 심층암 벽돌",[65,65,65],"stone","전체","",39.2],
+  ["deepslate_tiles","심층암 타일",[55,55,55],"stone","전체","",25.9],
+  ["cracked_deepslate_tiles","금 간 심층암 타일",[53,53,53],"stone","전체","",25.7],
+  ["chiseled_deepslate","조각된 심층암",[54,54,55],"stone","전체","",27.9],
+  ["calcite","방해석",[223,224,221],"stone","전체","",33.5],
+  ["tuff","응회암",[108,109,103],"stone","전체","",36.2],
+  ["polished_tuff","윤나는 응회암",[98,104,100],"stone","전체","",22.9],
+  ["tuff_bricks","응회암 벽돌",[98,103,95],"stone","전체","",38.5],
+  ["dripstone_block","점적석 블록",[134,108,93],"stone","전체","",31.2],
+  ["smooth_basalt","매끄러운 현무암",[73,72,78],"stone","전체","",27.9],
+  ["polished_blackstone","윤나는 흑암",[53,49,57],"stone","전체","",27.8],
+  ["polished_blackstone_bricks","윤나는 흑암 벽돌",[48,43,50],"stone","전체","",31.1],
+  ["cracked_polished_blackstone_bricks","금 간 윤나는 흑암 벽돌",[44,38,44],"stone","전체","",33.3],
+  ["chiseled_polished_blackstone","조각된 윤나는 흑암",[54,49,57],"stone","전체","",34.9],
+  ["cut_sandstone","깎은 사암",[218,206,160],"stone","전체","",29.3],
+  ["chiseled_sandstone","조각된 사암",[216,203,155],"stone","전체","",35.4],
+  ["cut_red_sandstone","깎은 붉은 사암",[189,102,32],"stone","전체","",21.7],
+  ["chiseled_red_sandstone","조각된 붉은 사암",[183,97,28],"stone","전체","",26.6],
+  ["bricks","벽돌",[151,98,83],"stone","전체","",42.8],
+  ["mud_bricks","진흙 벽돌",[137,104,79],"stone","전체","",29.0],
+  ["packed_mud","굳은 진흙",[142,107,80],"stone","전체","",17.1],
+  ["deepslate","심층암",[80,80,83],"stone","옆면","",35.6],
+  ["chiseled_tuff","조각된 응회암",[89,94,87],"stone","옆면","",35.0],
+  ["chiseled_tuff_bricks","조각된 응회암 벽돌",[99,103,96],"stone","옆면","",35.5],
+  ["basalt_side","현무암",[73,73,78],"stone","옆면","",26.9],
+  ["polished_basalt_side","윤나는 현무암",[89,88,92],"stone","옆면","",39.5],
+  ["blackstone","흑암",[42,36,41],"stone","옆면","",29.0],
+  ["gilded_blackstone","금 박힌 흑암",[56,43,38],"stone","전체","h",56.3],
+  ["sandstone","사암",[216,203,156],"stone","옆면","",33.1],
+  ["sandstone_top","매끄러운 사암",[224,214,170],"stone","전체","",10.4],
+  ["red_sandstone","붉은 사암",[187,99,29],"stone","옆면","",24.9],
+  ["red_sandstone_top","매끄러운 붉은 사암",[181,98,31],"stone","전체","",10.2],
+  ["end_stone","엔드 돌",[220,223,158],"stone","전체","h",29.0],
+  ["end_stone_bricks","엔드 석재 벽돌",[218,224,162],"stone","전체","h",38.2],
+  ["dirt","흙",[134,96,67],"nature","전체","",40.3],
+  ["coarse_dirt","거친 흙",[119,86,59],"nature","전체","",45.0],
+  ["rooted_dirt","뿌리 내린 흙",[144,104,77],"nature","전체","",47.1],
+  ["mud","진흙",[60,57,61],"nature","전체","",11.6],
+  ["clay","점토",[161,166,179],"nature","전체","",13.4],
+  ["sand","모래",[219,207,163],"nature","전체","g",17.5],
+  ["red_sand","붉은 모래",[191,103,33],"nature","전체","g",13.5],
+  ["gravel","자갈",[132,127,127],"nature","전체","g",29.5],
+  ["snow","눈 블록",[249,254,254],"nature","전체","",6.2],
+  ["ice","얼음",[146,184,254],"nature","전체","h",14.2],
+  ["packed_ice","단단한 얼음",[142,180,250],"nature","전체","h",19.2],
+  ["blue_ice","푸른 얼음",[116,168,253],"nature","전체","h",17.1],
+  ["moss_block","이끼 블록",[89,110,45],"nature","전체","",23.3],
+  ["pale_moss_block","창백한 이끼 블록",[107,112,105],"nature","전체","h",29.7],
+  ["red_mushroom_block","빨간 버섯 블록",[200,47,45],"nature","전체","h",42.1],
+  ["brown_mushroom_block","갈색 버섯 블록",[149,112,81],"nature","전체","h",5.0],
+  ["mushroom_stem","버섯 자루",[203,197,186],"nature","전체","h",12.4],
+  ["sculk","스컬크",[13,30,36],"nature","전체","h",34.1],
+  ["mycelium_top","균사체",[111,99,101],"nature","윗면","h",15.4],
+  ["podzol_top","회백토",[92,63,24],"nature","윗면","h",24.1],
+  ["grass_block_top","잔디 블록 (평원 색)",[83,109,51],"nature","윗면","h",17.6],
+  ["hay_block_side","건초 더미",[166,137,38],"nature","옆면","",39.3],
+  ["melon_side","수박",[114,146,30],"nature","옆면","",49.6],
+  ["pumpkin_side","호박",[196,115,24],"nature","옆면","",47.1],
+  ["oak_planks","참나무 판자",[162,131,79],"wood","전체","",41.6],
+  ["oak_log","참나무 원목·목재",[109,85,51],"wood","옆면","",36.0],
+  ["stripped_oak_log","껍질 벗긴 참나무 원목·목재",[177,144,86],"wood","옆면","",20.8],
+  ["spruce_planks","가문비나무 판자",[115,85,49],"wood","전체","",24.0],
+  ["spruce_log","가문비나무 원목·목재",[59,38,17],"wood","옆면","",16.2],
+  ["stripped_spruce_log","껍질 벗긴 가문비나무 원목·목재",[116,90,52],"wood","옆면","",13.1],
+  ["birch_planks","자작나무 판자",[192,175,121],"wood","전체","",32.5],
+  ["birch_log","자작나무 원목·목재",[217,215,210],"wood","옆면","",94.2],
+  ["stripped_birch_log","껍질 벗긴 자작나무 원목·목재",[197,176,118],"wood","옆면","",18.0],
+  ["jungle_planks","정글 나무 판자",[160,115,81],"wood","전체","",41.3],
+  ["jungle_log","정글 나무 원목·목재",[85,68,25],"wood","옆면","",22.1],
+  ["stripped_jungle_log","껍질 벗긴 정글 나무 원목·목재",[171,133,85],"wood","옆면","",18.5],
+  ["acacia_planks","아카시아 나무 판자",[168,90,50],"wood","전체","",23.8],
+  ["acacia_log","아카시아 나무 원목·목재",[103,97,87],"wood","옆면","",24.6],
+  ["stripped_acacia_log","껍질 벗긴 아카시아 나무 원목·목재",[175,93,60],"wood","옆면","",12.2],
+  ["dark_oak_planks","짙은 참나무 판자",[67,43,20],"wood","전체","",17.5],
+  ["dark_oak_log","짙은 참나무 원목·목재",[60,47,26],"wood","옆면","",15.5],
+  ["stripped_dark_oak_log","껍질 벗긴 짙은 참나무 원목·목재",[73,57,36],"wood","옆면","",8.4],
+  ["mangrove_planks","맹그로브 나무 판자",[118,54,49],"wood","전체","",22.3],
+  ["mangrove_log","맹그로브 나무 원목·목재",[84,67,41],"wood","옆면","",16.7],
+  ["stripped_mangrove_log","껍질 벗긴 맹그로브 나무 원목·목재",[120,54,48],"wood","옆면","",7.3],
+  ["cherry_planks","벚나무 판자",[227,179,173],"wood","전체","",30.3],
+  ["cherry_log","벚나무 원목·목재",[55,33,44],"wood","옆면","",17.6],
+  ["stripped_cherry_log","껍질 벗긴 벚나무 원목·목재",[215,145,149],"wood","옆면","",13.4],
+  ["pale_oak_planks","창백한 참나무 판자",[228,218,216],"wood","전체","h",40.5],
+  ["pale_oak_log","창백한 참나무 원목·목재",[88,78,75],"wood","옆면","h",29.1],
+  ["stripped_pale_oak_log","껍질 벗긴 창백한 참나무 원목·목재",[246,238,237],"wood","옆면","h",15.0],
+  ["bamboo_planks","대나무 판자",[193,173,80],"wood","전체","",40.5],
+  ["bamboo_mosaic","대나무 모자이크",[190,170,78],"wood","전체","",38.4],
+  ["bamboo_block","대나무 블록",[127,144,58],"wood","옆면","",35.4],
+  ["stripped_bamboo_block","껍질 벗긴 대나무 블록",[193,173,80],"wood","옆면","",40.5],
+  ["coal_ore","석탄 광석",[106,106,105],"mineral","전체","h",52.3],
+  ["deepslate_coal_ore","심층암 석탄 광석",[74,74,76],"mineral","전체","h",51.4],
+  ["iron_ore","철 광석",[136,129,123],"mineral","전체","h",37.5],
+  ["deepslate_iron_ore","심층암 철 광석",[107,100,95],"mineral","전체","h",61.0],
+  ["copper_ore","구리 광석",[125,126,120],"mineral","전체","h",42.6],
+  ["deepslate_copper_ore","심층암 구리 광석",[92,93,89],"mineral","전체","h",53.0],
+  ["gold_ore","금 광석",[145,134,107],"mineral","전체","h",69.6],
+  ["deepslate_gold_ore","심층암 금 광석",[115,103,78],"mineral","전체","h",81.4],
+  ["redstone_ore","레드스톤 광석",[140,110,110],"mineral","전체","h",67.3],
+  ["deepslate_redstone_ore","심층암 레드스톤 광석",[105,73,75],"mineral","전체","h",69.0],
+  ["emerald_ore","에메랄드 광석",[108,136,116],"mineral","전체","h",67.7],
+  ["deepslate_emerald_ore","심층암 에메랄드 광석",[78,104,88],"mineral","전체","h",74.4],
+  ["lapis_ore","청금석 광석",[107,118,141],"mineral","전체","h",61.2],
+  ["deepslate_lapis_ore","심층암 청금석 광석",[80,91,115],"mineral","전체","h",63.1],
+  ["diamond_ore","다이아몬드 광석",[121,141,141],"mineral","전체","h",57.5],
+  ["deepslate_diamond_ore","심층암 다이아몬드 광석",[83,106,107],"mineral","전체","h",75.0],
+  ["nether_quartz_ore","네더 석영 광석",[118,66,62],"mineral","전체","h",84.3],
+  ["nether_gold_ore","네더 금 광석",[115,55,42],"mineral","전체","h",70.6],
+  ["iron_block","철 블록",[220,220,220],"mineral","전체","",31.1],
+  ["gold_block","금 블록",[246,208,62],"mineral","전체","h",42.9],
+  ["diamond_block","다이아몬드 블록",[98,237,228],"mineral","전체","h",56.0],
+  ["emerald_block","에메랄드 블록",[42,203,88],"mineral","전체","h",62.1],
+  ["lapis_block","청금석 블록",[31,67,140],"mineral","전체","",16.8],
+  ["redstone_block","레드스톤 블록",[176,25,5],"mineral","전체","",42.3],
+  ["coal_block","석탄 블록",[16,16,16],"mineral","전체","",14.8],
+  ["netherite_block","네더라이트 블록",[67,61,64],"mineral","전체","h",26.9],
+  ["amethyst_block","자수정 블록",[134,98,191],"mineral","전체","",56.4],
+  ["raw_iron_block","철 원석 블록",[166,136,107],"mineral","전체","",67.7],
+  ["raw_gold_block","금 원석 블록",[222,169,47],"mineral","전체","h",64.2],
+  ["raw_copper_block","구리 원석 블록",[154,106,79],"mineral","전체","",57.2],
+  ["copper_block","구리 블록 (밀랍칠 포함)",[192,108,80],"mineral","전체","",33.0],
+  ["cut_copper","깎은 구리 (밀랍칠 포함)",[191,107,81],"mineral","전체","",36.6],
+  ["chiseled_copper","조각된 구리 (밀랍칠 포함)",[184,101,74],"mineral","전체","",37.6],
+  ["exposed_copper","약간 녹슨 구리 블록 (밀랍칠 포함)",[161,126,104],"mineral","전체","",31.1],
+  ["exposed_cut_copper","깎은 약간 녹슨 구리 (밀랍칠 포함)",[155,122,101],"mineral","전체","",35.4],
+  ["exposed_chiseled_copper","조각된 약간 녹슨 구리 (밀랍칠 포함)",[155,119,101],"mineral","전체","",35.8],
+  ["weathered_copper","녹슨 구리 블록 (밀랍칠 포함)",[108,153,110],"mineral","전체","",33.2],
+  ["weathered_cut_copper","깎은 녹슨 구리 (밀랍칠 포함)",[109,145,108],"mineral","전체","",37.3],
+  ["weathered_chiseled_copper","조각된 녹슨 구리 (밀랍칠 포함)",[105,151,111],"mineral","전체","",40.6],
+  ["oxidized_copper","산화된 구리 블록 (밀랍칠 포함)",[82,163,133],"mineral","전체","",34.6],
+  ["oxidized_cut_copper","깎은 산화된 구리 (밀랍칠 포함)",[80,154,126],"mineral","전체","",39.8],
+  ["oxidized_chiseled_copper","조각된 산화된 구리 (밀랍칠 포함)",[84,162,132],"mineral","전체","",39.3],
+  ["netherrack","네더랙",[98,38,38],"nether","전체","",24.3],
+  ["nether_bricks","네더 벽돌",[44,22,26],"nether","전체","",17.0],
+  ["red_nether_bricks","붉은 네더 벽돌",[70,7,9],"nether","전체","",24.5],
+  ["cracked_nether_bricks","금 간 네더 벽돌",[40,20,24],"nether","전체","",17.9],
+  ["chiseled_nether_bricks","조각된 네더 벽돌",[46,23,27],"nether","전체","",19.8],
+  ["soul_sand","영혼 모래",[81,62,51],"nether","전체","",28.6],
+  ["soul_soil","영혼 흙",[76,58,47],"nether","전체","",22.8],
+  ["magma","마그마 블록",[143,63,32],"nether","전체","",81.8],
+  ["glowstone","발광석",[172,131,84],"nether","전체","",108.5],
+  ["crimson_planks","진홍빛 판자",[101,49,71],"nether","전체","",31.4],
+  ["warped_planks","뒤틀린 판자",[43,105,99],"nether","전체","",43.1],
+  ["nether_wart_block","네더 사마귀 블록",[115,3,2],"nether","전체","",21.6],
+  ["warped_wart_block","뒤틀린 사마귀 블록",[23,120,121],"nether","전체","",23.2],
+  ["shroomlight","버섯불",[241,147,71],"nether","전체","",77.4],
+  ["obsidian","흑요석",[15,11,25],"nether","전체","",32.8],
+  ["purpur_block","퍼퍼 블록",[170,126,170],"nether","전체","h",29.7],
+  ["crimson_nylium","진홍빛 균사체",[131,31,31],"nether","윗면","h",37.7],
+  ["warped_nylium","뒤틀린 균사체",[43,114,101],"nether","윗면","h",40.9],
+  ["crimson_stem","진홍빛 자루·균사",[93,26,30],"nether","옆면","",36.7],
+  ["stripped_crimson_stem","껍질 벗긴 진홍빛 자루·균사",[137,57,90],"nether","옆면","",13.9],
+  ["warped_stem","뒤틀린 자루·균사",[58,59,78],"nether","옆면","",44.0],
+  ["stripped_warped_stem","껍질 벗긴 뒤틀린 자루·균사",[58,151,148],"nether","옆면","",16.6],
+  ["ancient_debris_side","고대 잔해",[96,64,56],"nether","옆면","h",46.8],
+  ["lodestone_side","자석석",[119,120,123],"nether","옆면","h",58.9],
+  ["purpur_pillar_side","퍼퍼 기둥",[172,130,172],"nether","옆면","h",32.8],
+  ["prismarine","프리즈머린",[99,156,151],"special","전체","",54.0],
+  ["prismarine_bricks","프리즈머린 벽돌",[99,172,158],"special","전체","",41.0],
+  ["dark_prismarine","짙은 프리즈머린",[52,92,76],"special","전체","",30.4],
+  ["sea_lantern","바다 랜턴",[172,200,190],"special","전체","h",84.1],
+  ["sponge","스펀지",[196,192,75],"special","전체","h",30.3],
+  ["wet_sponge","젖은 스펀지",[171,181,70],"special","전체","h",32.2],
+  ["honeycomb_block","벌집 블록",[229,148,30],"special","전체","",59.3],
+  ["note_block","소리 블록",[89,59,41],"special","전체","",45.5],
+  ["redstone_lamp","레드스톤 조명 (꺼짐)",[95,55,30],"special","전체","",54.3],
+  ["quartz_bricks","석영 벽돌",[235,229,222],"special","전체","",14.0],
+  ["quartz_block_bottom","매끄러운 석영 블록",[237,230,224],"special","전체","",6.3],
+  ["resin_block","송진 블록",[217,99,25],"special","전체","h",40.1],
+  ["resin_bricks","송진 벽돌",[206,88,24],"special","전체","h",43.5],
+  ["chiseled_resin_bricks","조각된 송진 벽돌",[201,84,25],"special","전체","h",44.3],
+  ["bookshelf","책장",[117,95,60],"special","옆면","",88.3],
+  ["honey_block_side","꿀 블록",[251,188,58],"special","옆면","",43.3],
+  ["beehive_side","벌통",[157,126,76],"special","옆면","",44.1],
+  ["bee_nest_side","벌 둥지",[196,151,77],"special","옆면","h",68.7],
+  ["bone_block_side","뼈 블록",[229,226,208],"special","옆면","",8.4],
+  ["dried_kelp_side","말린 켈프 블록",[38,49,30],"special","옆면","",43.7],
+  ["crafting_table_top","제작대",[120,73,42],"special","윗면","",69.6],
+  ["furnace_top","화로",[110,110,110],"special","윗면","",47.5],
+  ["tnt_side","TNT",[182,88,84],"special","옆면","",123.5],
+  ["jukebox_top","주크박스",[94,64,47],"special","윗면","",45.2],
+  ["target_side","과녁",[229,176,168],"special","옆면","",121.0],
+  ["quartz_block_side","석영 블록",[236,230,223],"special","옆면","",11.6],
+  ["quartz_pillar_side","석영 기둥",[236,231,224],"special","옆면","",14.4],
+  ["chiseled_quartz_block","조각된 석영 블록",[232,227,218],"special","옆면","",15.3],
+  ["ochre_froglight_side","황토색 개구리불",[245,233,182],"special","옆면","h",53.6],
+  ["verdant_froglight_side","신록색 개구리불",[211,235,208],"special","옆면","h",59.7],
+  ["pearlescent_froglight_side","진줏빛 개구리불",[236,225,229],"special","옆면","h",43.9]
+];
+
+const BLOCKS = BLOCK_DATA.map((d, i) => ({
+  i, tex: d[0], name: d[1], base: d[2].slice(), rgb: d[2].slice(), cat: d[3], face: d[4],
+  gravity: d[5].includes('g'), hard: d[5].includes('h'), busy: d[6] > BUSY_SD && d[3] !== 'glazed',
+  lab: new Float32Array(3), texCanvas: null, easy: isEasyBlock(d[0], d[3]),
+  cost: isEasyBlock(d[0], d[3]) ? 0 : Math.max(2, blockCost(d[0])),
+}));
+
+/* =========================================================
+   색 변환 (sRGB → CIE Lab, D65)
+   ========================================================= */
+const SRGB_LIN = new Float32Array(256);
+for (let i = 0; i < 256; i++) { const c = i / 255; SRGB_LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+function labF(t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; }
+function rgbToLab(r, g, b, out, o) {
+  const R = SRGB_LIN[r], G = SRGB_LIN[g], B = SRGB_LIN[b];
+  const fx = labF((R * 0.4124564 + G * 0.3575761 + B * 0.1804375) / 0.95047);
+  const fy = labF(R * 0.2126729 + G * 0.7151522 + B * 0.0721750);
+  const fz = labF((R * 0.0193339 + G * 0.1191920 + B * 0.9503041) / 1.08883);
+  out[o] = 116 * fy - 16; out[o + 1] = 500 * (fx - fy); out[o + 2] = 200 * (fy - fz);
+}
+const clamp255 = v => v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
+/* OKLab (Björn Ottosson 2020): 파랑·보라 영역의 색상이 CIELab보다 사람 눈에 맞음.
+   블록을 고르는 색 비교에만 사용. L은 ×100, a·b는 ×OK_AB_SCALE 해서 CIELab과 비슷한 크기로 맞춤 */
+const OK_AB_SCALE = 250;
+function linToOk(R, G, B, out, o) {
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  out[o] = (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s) * 100;
+  out[o + 1] = (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s) * OK_AB_SCALE;
+  out[o + 2] = (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s) * OK_AB_SCALE;
+}
+function labInv(t) { const t3 = t * t * t; return t3 > 0.008856 ? t3 : (t - 16 / 116) / 7.787; }
+// CIELab → OKLab (CIELab → XYZ → 선형 sRGB → OKLab)
+function labToOk(L, a, b, out, o) {
+  const fy = (L + 16) / 116, X = 0.95047 * labInv(fy + a / 500), Y = labInv(fy), Z = 1.08883 * labInv(fy - b / 200);
+  linToOk(3.2404542 * X - 1.5371385 * Y - 0.4985314 * Z, -0.9692660 * X + 1.8760108 * Y + 0.0415560 * Z, 0.0556434 * X - 0.2040259 * Y + 1.0572252 * Z, out, o);
+}
+function updateBlockLabs() {
+  jumpTable = null;
+  for (const b of BLOCKS) {
+    rgbToLab(b.rgb[0], b.rgb[1], b.rgb[2], b.lab, 0);
+    b.ok = b.ok || new Float32Array(3);
+    linToOk(SRGB_LIN[b.rgb[0]], SRGB_LIN[b.rgb[1]], SRGB_LIN[b.rgb[2]], b.ok, 0);
+  }
+}
+updateBlockLabs(); // 시작할 때 모든 블록의 Lab 값을 미리 계산
+
+/* =========================================================
+   상태
+   ========================================================= */
+const state = {
+  cats: { color: true, stone: true, nature: true, wood: true, mineral: true, nether: true, special: true, glazed: false },
+  gravity: false, easy: false, noBusy: true, dither: 'off', ditherStrength: 0.6, smooth: 0.5, ease: 'mid',
+  sizeMode: 'auto', custom: 128,
+  showNumbers: true, showGrid: true, zoom: 'fit', highlight: -1,
+};
+let src = null;          // { w, h, data, name, base }
+let analysis = null;     // 자동 크기 분석 결과 (사진마다 한 번)
+let result = null;       // { cols, rows, idx, cell }
+let pal = { n: 0, ids: new Int32Array(0), L: new Float32Array(0), A: new Float32Array(0), B: new Float32Array(0) };
+const matchCache = new Map();
+const tileCache = new Map();
+let texturesLoaded = false;
+
+const $ = id => document.getElementById(id);
+function setMsg(el, type, html) { el.className = 'msg ' + (type || ''); el.innerHTML = html || ''; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = n => n.toLocaleString('ko-KR');
+
+/* =========================================================
+   팔레트 구성 & 가장 가까운 블록 찾기
+   ========================================================= */
+function isActive(b) {
+  return state.cats[b.cat] && (state.gravity || !b.gravity) && (!state.easy || b.easy) && (!state.noBusy || !b.busy);
+}
+function buildPalette() {
+  const list = BLOCKS.filter(isActive);
+  const n = list.length;
+  pal = { n, ids: new Int32Array(n), L: new Float32Array(n), A: new Float32Array(n), B: new Float32Array(n), C: new Float32Array(n), E: new Uint8Array(n), OK: new Float32Array(n * 3) };
+  list.forEach((b, k) => { pal.ids[k] = b.i; pal.L[k] = b.lab[0]; pal.A[k] = b.lab[1]; pal.B[k] = b.lab[2]; pal.C[k] = b.cost; pal.E[k] = b.easy ? 1 : 0; pal.OK[k * 3] = b.ok[0]; pal.OK[k * 3 + 1] = b.ok[1]; pal.OK[k * 3 + 2] = b.ok[2]; });
+  clearMatchCaches();
+}
+function clearMatchCaches() { matchCache.clear(); labCache.clear(); pairCache.clear(); coarseCache.clear(); candCache.clear(); }
+const _lab = new Float32Array(3);
+function nearestBlock(r, g, b) {
+  const key = (r << 16) | (g << 8) | b;
+  const hit = matchCache.get(key);
+  if (hit !== undefined) return hit;
+  rgbToLab(r, g, b, _lab, 0);
+  const id = nearestLabCached(_lab[0], _lab[1], _lab[2]);
+  matchCache.set(key, id);
+  return id;
+}
+// Lab 값으로 바로 찾기 (오차 확산용, 1단위로 반올림해 캐시)
+const labCache = new Map();
+function nearestLabCached(l, a, b) {
+  const li = Math.round(l), ai = Math.round(a), bi = Math.round(b);
+  const key = (li + 20) * 1048576 + (ai + 200) * 1024 + (bi + 200);
+  const hit = labCache.get(key);
+  if (hit !== undefined) return hit;
+  const id = nearestLab(li, ai, bi);
+  labCache.set(key, id);
+  return id;
+}
+/* ---------------------------------------------------------
+   색 차이 (기본: LCh 가중 거리)
+   예전 ΔE76(Lab 직선 거리)은 밝기·채도·색상 차이를 똑같이 취급해서,
+   그림자처럼 어두운 곳이나 흐릿한 색에 "밝기만 맞고 색이 다른" 블록(보라·청록 등)이 끼어들었음.
+   LCh 가중 거리는
+     · 색상(hue) 차이를 1.3배로 크게 보고
+     · 원본보다 진해지는 쪽(채도 증가)은 1.4배, 흐려지는 쪽은 1배로 봐서
+   사진에 없는 색이 끼어드는 것을 막음. (사진 5장 테스트: 없는 색이 들어간 칸 509 → 166, 어두운 곳 120 → 0)
+   비교용으로 'cie76', 'ciede2000' 방식도 남겨 둠.
+   lw: 밝기 차이 가중치 (쉬운 블록 대체 때 1보다 작게 → 색상을 지키고 밝기를 양보)
+   --------------------------------------------------------- */
+const COLOR_METRIC = { mode: 'oklch' };       // 'oklch'(기본) | 'lch'(CIELab) | 'ciede2000' | 'cie76'(예전 방식)
+// 원본보다 채도가 높은(더 진한) 블록 벌점: 흐릿한 색에 선명한 블록이 박혀 "없는 색"처럼 보이는 것 방지
+const CHROMA_OVER_FREE = 4, CHROMA_OVER_WEIGHT = 0.35;
+const DE_TOPK = 16;                           // ΔE76으로 후보를 추린 뒤 위 색 차이로 다시 고름
+const TWO_PI = Math.PI * 2, D6 = Math.PI / 6, D63 = 63 * Math.PI / 180, D30 = Math.PI / 30, P25_7 = 6103515625;
+// LCh 가중 거리: 색상(hue) 차이를 크게, 원본보다 진해지는 쪽(채도 증가)을 크게, 흐려지는 쪽은 작게
+const LCH_W = { hue: 1.3, chromaUp: 1.4, chromaUpVivid: 0.6, chromaDown: 1.2, stage2Light: 0.5, neutralC: 10 }; // stage2Light: 어려운 블록 대체 때 밝기 양보를 얼마나 할지 (0=안 함, 1=EASE.kL 그대로)
+// LCh 가중 거리 (입력: 같은 색 공간의 L, a, b)
+function lchDist(L1, a1, b1, L2, a2, b2, lw, neutralC) {
+  const dl = (L2 - L1) * lw, da = a2 - a1, db = b2 - b1;
+  const C1 = Math.sqrt(a1 * a1 + b1 * b1), dC = Math.sqrt(a2 * a2 + b2 * b2) - C1;
+  const dH2 = Math.max(0, da * da + db * db - dC * dC);
+  // 채도 증가: 원본이 회색이면 chromaUp(색이 끼는 것 막기), 원본에 색이 있으면 chromaUpVivid(같은 색상의 더 선명한 블록 허용)
+  const tN = Math.min(1, C1 / neutralC);
+  const wc = dC > 0 ? LCH_W.chromaUp + (LCH_W.chromaUpVivid - LCH_W.chromaUp) * tN : LCH_W.chromaDown;
+  return Math.sqrt(dl * dl + wc * wc * dC * dC + LCH_W.hue * LCH_W.hue * dH2);
+}
+const _okA = new Float32Array(3), _okB = new Float32Array(3);
+function colorDist(L1, a1, b1, L2, a2, b2, lw = 1) {
+  const mode = COLOR_METRIC.mode;
+  if (mode === 'oklch') { labToOk(L1, a1, b1, _okA, 0); labToOk(L2, a2, b2, _okB, 0); return lchDist(_okA[0], _okA[1], _okA[2], _okB[0], _okB[1], _okB[2], lw, LCH_W.neutralC); }
+  if (mode === 'cie76') { const dl = (L2 - L1) * lw, da = a2 - a1, db = b2 - b1; return Math.sqrt(dl * dl + da * da + db * db); }
+  if (mode === 'lch') {
+    const dl = (L2 - L1) * lw, da = a2 - a1, db = b2 - b1;
+    const dC = Math.sqrt(a2 * a2 + b2 * b2) - Math.sqrt(a1 * a1 + b1 * b1);
+    const dH2 = Math.max(0, da * da + db * db - dC * dC);
+    // 원본이 회색에 가까울수록(채도 0~20) 색이 끼는 것에 큰 벌점, 원래 진한 색이면 벌점 없음
+    const wc = dC > 0 ? 1 + (LCH_W.chromaUp - 1) * Math.max(0, 1 - Math.sqrt(a1 * a1 + b1 * b1) / 20) : LCH_W.chromaDown;
+    return Math.sqrt(dl * dl + wc * wc * dC * dC + LCH_W.hue * LCH_W.hue * dH2);
+  }
+  const C1 = Math.sqrt(a1 * a1 + b1 * b1), C2 = Math.sqrt(a2 * a2 + b2 * b2), Cb = (C1 + C2) / 2;
+  const Cb7 = Cb ** 7, G = 0.5 * (1 - Math.sqrt(Cb7 / (Cb7 + P25_7)));
+  const a1p = (1 + G) * a1, a2p = (1 + G) * a2;
+  const C1p = Math.sqrt(a1p * a1p + b1 * b1), C2p = Math.sqrt(a2p * a2p + b2 * b2);
+  let h1 = C1p ? Math.atan2(b1, a1p) : 0; if (h1 < 0) h1 += TWO_PI;
+  let h2 = C2p ? Math.atan2(b2, a2p) : 0; if (h2 < 0) h2 += TWO_PI;
+  const dL = L2 - L1, dC = C2p - C1p;
+  let dh = 0;
+  if (C1p * C2p) { dh = h2 - h1; if (dh > Math.PI) dh -= TWO_PI; else if (dh < -Math.PI) dh += TWO_PI; }
+  const dH = 2 * Math.sqrt(C1p * C2p) * Math.sin(dh / 2);
+  const Lb = (L1 + L2) / 2, Cbp = (C1p + C2p) / 2;
+  let hb = h1 + h2;
+  if (C1p * C2p) { hb = Math.abs(h1 - h2) > Math.PI ? (h1 + h2 + (h1 + h2 < TWO_PI ? TWO_PI : -TWO_PI)) / 2 : (h1 + h2) / 2; }
+  const T = 1 - 0.17 * Math.cos(hb - D6) + 0.24 * Math.cos(2 * hb) + 0.32 * Math.cos(3 * hb + D30) - 0.20 * Math.cos(4 * hb - D63);
+  const hd = hb * 180 / Math.PI;
+  const dTheta = D6 * Math.exp(-(((hd - 275) / 25) ** 2));
+  const Cbp7 = Cbp ** 7, Rc = 2 * Math.sqrt(Cbp7 / (Cbp7 + P25_7));
+  const L50 = (Lb - 50) * (Lb - 50);
+  const Sl = 1 + 0.015 * L50 / Math.sqrt(20 + L50), Sc = 1 + 0.045 * Cbp, Sh = 1 + 0.015 * Cbp * T;
+  const Rt = -Math.sin(2 * dTheta) * Rc;
+  const lt = dL * lw / Sl, ct = dC / Sc, ht = dH / Sh;
+  return Math.sqrt(Math.max(0, lt * lt + ct * ct + ht * ht + Rt * ct * ht));
+}
+const _topK = new Int32Array(64), _topD = new Float64Array(64);
+function nearestLab(l, a, bb) {
+  const { L, A, B, C, E, OK, n } = pal;
+  const { w, kL } = EASE[state.ease] || EASE.off;
+  if (COLOR_METRIC.mode === 'oklch') {
+    // OKLab LCh 가중 거리는 가벼워서 후보를 추리지 않고 모든 블록과 직접 비교
+    labToOk(l, a, bb, _okA, 0);
+    const l0 = _okA[0], a0 = _okA[1], b0 = _okA[2], nc = LCH_W.neutralC;
+    // 1단계: 색만 보고 가장 가까운 블록 (색이 같으면 쉬운 블록)
+    let best = 0, bs = Infinity;
+    for (let k = 0; k < n; k++) {
+      const s = lchDist(l0, a0, b0, OK[k * 3], OK[k * 3 + 1], OK[k * 3 + 2], 1, nc) + 0.001 * C[k];
+      if (s < bs) { bs = s; best = k; }
+    }
+    // 2단계: 가장 가까운 블록이 어려운 블록일 때만, 쉬운(또는 덜 어려운) 블록으로 바꿀지 판단
+    if (w > 0 && !E[best]) {
+      const lw2 = 1 - (1 - kL) * LCH_W.stage2Light;
+      bs = Infinity;
+      for (let k = 0; k < n; k++) {
+        const s = lchDist(l0, a0, b0, OK[k * 3], OK[k * 3 + 1], OK[k * 3 + 2], lw2, nc) + w * C[k];
+        if (s < bs) { bs = s; best = k; }
+      }
+    }
+    return pal.ids[best];
+  }
+  return nearestLabOld(l, a, bb);
+}
+function nearestLabOld(l, a, bb) {  // 비교용 예전 방식들 (cie76 / lch / ciede2000)
+  const { L, A, B, C, E, n } = pal;
+  const { w, kL } = EASE[state.ease] || EASE.off;
+  // 1단계: 색만 보고 가장 가까운 블록 (ΔE76으로 후보 K개 → CIEDE2000으로 최종 선택, 색이 같으면 쉬운 블록)
+  const K = Math.min(DE_TOPK, n);
+  let filled = 0, worst = 0;
+  for (let k = 0; k < n; k++) {
+    const dl = L[k] - l, da = A[k] - a, db = B[k] - bb, d = dl * dl + da * da + db * db;
+    if (filled < K) {
+      _topK[filled] = k; _topD[filled] = d;
+      if (d > _topD[worst]) worst = filled;
+      filled++;
+    } else if (d < _topD[worst]) {
+      _topK[worst] = k; _topD[worst] = d;
+      worst = 0; for (let q = 1; q < K; q++) if (_topD[q] > _topD[worst]) worst = q;
+    }
+  }
+  const c0 = Math.sqrt(a * a + bb * bb);
+  const overW = COLOR_METRIC.mode === 'ciede2000' ? CHROMA_OVER_WEIGHT : 0;
+  const over = k => { if (!overW) return 0; const o = Math.sqrt(A[k] * A[k] + B[k] * B[k]) - c0 - CHROMA_OVER_FREE; return o > 0 ? o * overW : 0; };
+  const okMode = COLOR_METRIC.mode === 'oklch', OKp = pal.OK;
+  if (okMode) labToOk(l, a, bb, _okA, 0);
+  const dist = (k, lw) => okMode ? lchDist(_okA[0], _okA[1], _okA[2], OKp[k * 3], OKp[k * 3 + 1], OKp[k * 3 + 2], lw, LCH_W.neutralC) : colorDist(l, a, bb, L[k], A[k], B[k], lw);
+  let best = _topK[0], bs = Infinity;
+  for (let q = 0; q < filled; q++) {
+    const k = _topK[q];
+    const s = dist(k, 1) + over(k) + 0.001 * C[k];
+    if (s < bs) { bs = s; best = k; }
+  }
+  // 2단계: 가장 가까운 블록이 어려운 블록일 때만, 쉬운(또는 덜 어려운) 블록으로 바꿀지 판단
+  //        (빠른 점수로 후보 K개를 추린 뒤 CIEDE2000 점수로 최종 선택)
+  if (w > 0 && !E[best]) {
+    filled = 0; worst = 0;
+    for (let k = 0; k < n; k++) {
+      const dl = (L[k] - l) * kL, da = A[k] - a, db = B[k] - bb;
+      const d = Math.sqrt(dl * dl + da * da + db * db) + w * C[k];
+      if (filled < K) {
+        _topK[filled] = k; _topD[filled] = d;
+        if (d > _topD[worst]) worst = filled;
+        filled++;
+      } else if (d < _topD[worst]) {
+        _topK[worst] = k; _topD[worst] = d;
+        worst = 0; for (let q = 1; q < K; q++) if (_topD[q] > _topD[worst]) worst = q;
+      }
+    }
+    bs = Infinity;
+    const lw2 = COLOR_METRIC.mode === 'lch' || okMode ? 1 - (1 - kL) * LCH_W.stage2Light : kL;
+    for (let q = 0; q < filled; q++) {
+      const k = _topK[q];
+      const s = dist(k, lw2) + over(k) + w * C[k];
+      if (s < bs) { bs = s; best = k; }
+    }
+  }
+  return pal.ids[best];
+}
+
+/* =========================================================
+   이미지 축소 (영역 평균)
+   srcArr: 픽셀 배열, stride: 픽셀당 값 개수(RGBA=4, RGB=3)
+   ========================================================= */
+function boxDownscale(srcArr, stride, sw, sh, dw, dh) {
+  const out = new Float32Array(dw * dh * 3);
+  const xs = new Int32Array(dw + 1), ys = new Int32Array(dh + 1);
+  for (let i = 0; i <= dw; i++) xs[i] = Math.floor(i * sw / dw);
+  for (let j = 0; j <= dh; j++) ys[j] = Math.floor(j * sh / dh);
+  for (let j = 0; j < dh; j++) {
+    const y0 = ys[j], y1 = Math.min(sh, Math.max(ys[j + 1], y0 + 1));
+    for (let i = 0; i < dw; i++) {
+      const x0 = xs[i], x1 = Math.min(sw, Math.max(xs[i + 1], x0 + 1));
+      let r = 0, g = 0, b = 0;
+      for (let y = y0; y < y1; y++) {
+        let p = (y * sw + x0) * stride;
+        for (let x = x0; x < x1; x++, p += stride) { r += srcArr[p]; g += srcArr[p + 1]; b += srcArr[p + 2]; }
+      }
+      const c = (x1 - x0) * (y1 - y0), o = (j * dw + i) * 3;
+      out[o] = r / c; out[o + 1] = g / c; out[o + 2] = b / c;
+    }
+  }
+  return out;
+}
+function gridForLong(n, w, h) {
+  if (w >= h) return { cols: n, rows: Math.max(1, Math.round(n * h / w)) };
+  return { cols: Math.max(1, Math.round(n * w / h)), rows: n };
+}
+
+/* =========================================================
+   자동 크기 1) 도트 그림 감지
+   가로줄·세로줄을 훑어 같은 색 구간(경계)을 모으고,
+   경계 위치가 일정한 간격 s의 격자 위에 있는지(= 구간 길이가 모두 s의 배수인지) 확인
+   ========================================================= */
+function detectDotArt(S) {
+  const { w, h, data } = S;
+  const xs = [], ys = [], wx = [], wy = [], runs = [];
+  const buf = new Float32Array(Math.max(w, h) * 3), dv = new Float32Array(Math.max(w, h) + 1);
+  // 한 줄을 훑으며 이웃 픽셀 Lab 차이를 구하고, 차이가 기준보다 크면서 주변보다 가장 큰 곳만 경계로 기록
+  // (JPEG 압축 잡음·번짐으로 생기는 가짜 경계를 줄이기 위함)
+  const scan = (count, len, idxOf, edges, weights) => {
+    for (let k = 0; k < count; k++) {
+      for (let t = 0; t < len; t++) { const p = idxOf(k, t, count); rgbToLab(data[p], data[p + 1], data[p + 2], buf, t * 3); }
+      dv[0] = 0; dv[len] = 0;
+      for (let t = 1; t < len; t++) {
+        const o = t * 3, q = o - 3;
+        const dl = buf[o] - buf[q], da = buf[o + 1] - buf[q + 1], db = buf[o + 2] - buf[q + 2];
+        dv[t] = Math.sqrt(dl * dl + da * da + db * db);
+      }
+      let last = 0;
+      for (let t = 1; t < len; t++) {
+        const d = dv[t];
+        if (d > DOT_EDGE_DE && d >= dv[t - 1] && d > dv[t + 1] && (t < 2 || d >= dv[t - 2]) && (t + 2 > len || d > dv[t + 2])) {
+          edges.push(t); weights.push(d); runs.push(t - last); last = t;
+        }
+      }
+    }
+  };
+  const nr = Math.min(h, 160), nc = Math.min(w, 160);
+  scan(nr, w, (k, t, c) => (Math.floor((k + 0.5) * h / c) * w + t) * 4, xs, wx);
+  scan(nc, h, (k, t, c) => (t * w + Math.floor((k + 0.5) * w / c)) * 4, ys, wy);
+  runs.sort((a, b) => a - b);
+
+  // 경계 위치들이 간격 s의 격자에 얼마나 잘 맞는지 (가장 많이 모이는 오프셋과 그 비율)
+  // (경계 세기로 가중, JPEG 번짐을 고려해 s가 4 이상이면 ±1px 허용)
+  const fit = (arr, wts, s) => {
+    const hist = new Float64Array(s); let sum = 0;
+    for (let k = 0; k < arr.length; k++) { hist[arr[k] % s] += wts[k]; sum += wts[k]; }
+    const tol = s >= 4 ? 1 : 0;
+    let best = -1, off = 0;
+    for (let k = 0; k < s; k++) {
+      let c = 0;
+      for (let t = -tol; t <= tol; t++) c += hist[(k + t + s) % s];
+      if (c > best + 1e-9 || (Math.abs(c - best) <= 1e-9 && hist[k] > hist[off])) { best = c; off = k; }
+    }
+    return { frac: sum ? best / sum : 1, off };
+  };
+  const total = xs.length + ys.length;
+  if (total >= DOT_MIN_EDGES) {
+    const maxS = Math.min(128, Math.floor(Math.max(w, h) / 2));
+    for (let s = maxS; s >= 2; s--) {
+      if (w / s > DOT_MAX_CELLS || h / s > DOT_MAX_CELLS) break; // 더 작은 s는 칸 수가 더 많아짐
+      const fx = xs.length >= 8 ? fit(xs, wx, s) : { frac: 1, off: 0 };
+      const fy = ys.length >= 8 ? fit(ys, wy, s) : { frac: 1, off: 0 };
+      if (fx.frac < DOT_MIN_FRACTION || fy.frac < DOT_MIN_FRACTION) continue;
+      // 가장 짧은 구간들(10번째 백분위)도 대략 s 이상이어야 함 → 같은 색 구간 길이가 s의 배수
+      const p10 = runs.length ? runs[Math.floor(runs.length * 0.1)] : s;
+      if (p10 < s * 0.75) continue;
+      const xEdges = makeEdges(w, s, fx.off), yEdges = makeEdges(h, s, fy.off);
+      if (xEdges.length - 1 < 2 && yEdges.length - 1 < 2) continue;
+      return { s, xEdges, yEdges, cols: xEdges.length - 1, rows: yEdges.length - 1 };
+    }
+  }
+  // 원래 크기 그대로인 작은 도트 그림 (도트 1칸 = 1픽셀)
+  if (w <= DOT_MAX_CELLS && h <= DOT_MAX_CELLS) {
+    const set = new Set();
+    for (let p = 0; p < data.length; p += 4) { set.add((data[p] << 16) | (data[p + 1] << 8) | data[p + 2]); if (set.size > 256) break; }
+    if (set.size <= 256) {
+      const xEdges = [], yEdges = [];
+      for (let i = 0; i <= w; i++) xEdges.push(i);
+      for (let j = 0; j <= h; j++) yEdges.push(j);
+      return { s: 1, xEdges, yEdges, cols: w, rows: h };
+    }
+  }
+  return null;
+}
+function makeEdges(len, s, off) {
+  const e = [0];
+  for (let p = off % s; p < len; p += s) {
+    if (p - e[e.length - 1] >= s / 2) e.push(p);
+  }
+  if (len - e[e.length - 1] < s / 2 && e.length > 1) e[e.length - 1] = len; else e.push(len);
+  return e;
+}
+function sampleDot(S, dot) {
+  const { xEdges, yEdges, cols, rows } = dot;
+  const out = new Float32Array(cols * rows * 3);
+  for (let j = 0; j < rows; j++) {
+    const ya = yEdges[j], yb = yEdges[j + 1], my = Math.floor((yb - ya) / 4);
+    for (let i = 0; i < cols; i++) {
+      const xa = xEdges[i], xb = xEdges[i + 1], mx = Math.floor((xb - xa) / 4);
+      let r = 0, g = 0, b = 0, c = 0;
+      for (let y = ya + my; y < yb - my; y++) for (let x = xa + mx; x < xb - mx; x++) {
+        const p = (y * S.w + x) * 4; r += S.data[p]; g += S.data[p + 1]; b += S.data[p + 2]; c++;
+      }
+      const o = (j * cols + i) * 3; out[o] = r / c; out[o + 1] = g / c; out[o + 2] = b / c;
+    }
+  }
+  return out;
+}
+
+/* =========================================================
+   자동 크기 2) 일반 사진: 줄였다 다시 키워도 색이 거의 안 변하는 가장 작은 크기
+   ========================================================= */
+function photoAutoSize(S) {
+  const long = Math.max(S.w, S.h);
+  const sc = Math.min(1, ANALYSIS_SIZE / long);
+  const ww = Math.max(1, Math.round(S.w * sc)), wh = Math.max(1, Math.round(S.h * sc));
+  const work = boxDownscale(S.data, 4, S.w, S.h, ww, wh);
+  const np = ww * wh;
+  const workLab = new Float32Array(np * 3);
+  for (let p = 0; p < np; p += 2) rgbToLab(clamp255(work[p * 3]), clamp255(work[p * 3 + 1]), clamp255(work[p * 3 + 2]), workLab, p * 3);
+  const cands = PHOTO_CANDIDATES.filter(n => n < Math.max(ww, wh));
+  const scores = [];
+  if (!cands.length) return { long: Math.max(SIZE_MIN, Math.min(SIZE_MAX, long)), scores };
+  const small = document.createElement('canvas'), big = document.createElement('canvas');
+  big.width = ww; big.height = wh;
+  const bctx = big.getContext('2d', { willReadFrequently: true });
+  const tmp = new Float32Array(3);
+  for (const n of cands) {
+    const { cols, rows } = gridForLong(n, ww, wh);
+    const px = boxDownscale(work, 3, ww, wh, cols, rows);
+    small.width = cols; small.height = rows;
+    const sctx = small.getContext('2d');
+    const id = sctx.createImageData(cols, rows);
+    for (let p = 0; p < cols * rows; p++) { id.data[p * 4] = px[p * 3]; id.data[p * 4 + 1] = px[p * 3 + 1]; id.data[p * 4 + 2] = px[p * 3 + 2]; id.data[p * 4 + 3] = 255; }
+    sctx.putImageData(id, 0, 0);
+    bctx.imageSmoothingEnabled = true; bctx.imageSmoothingQuality = 'high';
+    bctx.clearRect(0, 0, ww, wh);
+    bctx.drawImage(small, 0, 0, ww, wh);
+    const up = bctx.getImageData(0, 0, ww, wh).data;
+    let sum = 0;
+    for (let p = 0; p < np; p += 2) {
+      rgbToLab(up[p * 4], up[p * 4 + 1], up[p * 4 + 2], tmp, 0);
+      const dl = tmp[0] - workLab[p * 3], da = tmp[1] - workLab[p * 3 + 1], db = tmp[2] - workLab[p * 3 + 2];
+      sum += Math.sqrt(dl * dl + da * da + db * db);
+    }
+    const de = sum / Math.ceil(np / 2);
+    scores.push({ n, de });
+    if (de <= AUTO_PHOTO_THRESHOLD) return { long: n, scores };
+  }
+  return { long: cands[cands.length - 1] === SIZE_MAX ? SIZE_MAX : Math.min(SIZE_MAX, Math.max(SIZE_MIN, long)), scores };
+}
+
+function analyzeAuto(S) {
+  const dot = detectDotArt(S);
+  if (dot) return { kind: 'dot', dot };
+  return { kind: 'photo', photo: photoAutoSize(S) };
+}
+
+/* =========================================================
+   블록 매칭 (디더링 선택)
+   · off      : 칸마다 가장 가까운 블록
+   · pattern  : 패턴 디더링 (Knoll 방식) — 평균이 칸 색과 같아지는 블록 조합을 찾아
+                8×8 Bayer 무늬로 섞음. 평평한 곳은 깨끗하고 무늬가 규칙적이라 짓기 쉬움
+   · diffuse  : 자연스러운 오차 확산 — Lab 공간, 지그재그(serpentine) 순서,
+                세기만큼만 오차 전달, 색 얼룩(채도 오차)은 더 약하게, 작은 오차는 무시
+   ========================================================= */
+const BAYER8 = (() => {
+  let M = [[0]];
+  for (let n = 1; n < 8; n *= 2) {
+    const N = [];
+    for (let y = 0; y < 2 * n; y++) {
+      N.push([]);
+      for (let x = 0; x < 2 * n; x++) N[y].push(4 * M[y % n][x % n] + [[0, 2], [3, 1]][(y / n) | 0][(x / n) | 0]);
+    }
+    M = N;
+  }
+  return Float32Array.from(M.flat(), v => (v + 0.5) / 64);
+})();
+const KNOLL_N = 16;                 // 패턴 디더링: 한 색을 만들 때 섞는 블록 칸 수
+const DITHER_GATE_MIN = 3, DITHER_GATE_RANGE = 6; // 블록 하나와 색 차이(ΔE)가 이보다 작으면 섞지 않음 (세기가 약할수록 큼)
+const pairCache = new Map();
+// 패턴 디더링 (Knoll 방식): 목표 색에 오차를 더해 가며 블록 16개를 고르면
+// 그 평균이 목표 색에 가까워짐. 밝기 순으로 정렬해 Bayer 무늬 순서대로 배치.
+// 블록 선택은 nearestLab을 쓰므로 "쉬운 블록 우선" 규칙도 그대로 적용됨.
+const coarseCache = new Map();
+function nearestLabCoarse(l, a, b) {   // 2단위 격자로 반올림해서 캐시 (패턴 디더링 내부용)
+  const li = Math.round(l / 2) * 2, ai = Math.round(a / 2) * 2, bi = Math.round(b / 2) * 2;
+  const key = (li + 20) * 1048576 + (ai + 200) * 1024 + (bi + 200);
+  const hit = coarseCache.get(key);
+  if (hit !== undefined) return hit;
+  const id = nearestLab(li, ai, bi);
+  coarseCache.set(key, id);
+  return id;
+}
+function ditherSet(r, g, b) {
+  rgbToLab(r, g, b, _lab, 0);
+  const cl = Math.round(_lab[0]), ca = Math.round(_lab[1]), cb = Math.round(_lab[2]);
+  const key = (cl + 20) * 1048576 + (ca + 200) * 1024 + (cb + 200);
+  const hit = pairCache.get(key);
+  if (hit) return hit;
+  const s = state.ditherStrength;
+  const mult = 0.25 + 0.75 * s;                        // 오차를 얼마나 반영할지 (세기)
+  const ids = new Array(KNOLL_N);
+  // 노이즈 게이트: 블록 하나로 충분히 비슷하면 섞지 않음 → 평평한 곳이 깨끗함
+  const single = nearestLabCached(cl, ca, cb), sl = BLOCKS[single].lab;
+  const d0 = Math.hypot(sl[0] - cl, sl[1] - ca, sl[2] - cb);
+  if (d0 < DITHER_GATE_MIN + (1 - s) * DITHER_GATE_RANGE) {
+    ids.fill(single); pairCache.set(key, ids); return ids;
+  }
+  // 섞을 수 있는 블록의 최대 색 거리 (너무 먼 색이 점처럼 튀지 않게)
+  const maxD = Math.max(d0 * 2.2, 10 + 14 * s);
+  let el = 0, ea = 0, eb = 0;
+  for (let i = 0; i < KNOLL_N; i++) {
+    const tl = Math.min(100, Math.max(0, cl + el * mult)), ta = ca + ea * mult, tb = cb + eb * mult;
+    let id = i ? nearestLabCoarse(tl, ta, tb) : single;
+    const ql = BLOCKS[id].lab;
+    if (Math.hypot(ql[0] - cl, ql[1] - ca, ql[2] - cb) > maxD) id = single;
+    ids[i] = id;
+    const bl = BLOCKS[id].lab;
+    el += cl - bl[0]; ea += ca - bl[1]; eb += cb - bl[2];
+  }
+  ids.sort((x, y) => BLOCKS[x].lab[0] - BLOCKS[y].lab[0] || x - y);
+  pairCache.set(key, ids);
+  return ids;
+}
+function matchGrid(colors, cols, rows, mode) {
+  const n = cols * rows, idx = new Uint16Array(n);
+  if (mode === 'pattern') {
+    for (let y = 0, p = 0; y < rows; y++) for (let x = 0; x < cols; x++, p++) {
+      const set = ditherSet(clamp255(colors[p * 3]), clamp255(colors[p * 3 + 1]), clamp255(colors[p * 3 + 2]));
+      idx[p] = set[(BAYER8[(y & 7) * 8 + (x & 7)] * KNOLL_N) | 0];
+    }
+    return idx;
+  }
+  if (mode !== 'diffuse') {
+    for (let p = 0; p < n; p++) idx[p] = nearestBlock(clamp255(colors[p * 3]), clamp255(colors[p * 3 + 1]), clamp255(colors[p * 3 + 2]));
+    return idx;
+  }
+  // 자연스러운 오차 확산 (Lab 공간, serpentine Floyd–Steinberg)
+  const lab = new Float32Array(n * 3);
+  for (let p = 0; p < n; p++) rgbToLab(clamp255(colors[p * 3]), clamp255(colors[p * 3 + 1]), clamp255(colors[p * 3 + 2]), lab, p * 3);
+  const s = state.ditherStrength;
+  const kL = 0.35 + 0.55 * s, kC = 0.2 + 0.45 * s;   // 밝기 오차·채도 오차를 다음 칸에 넘기는 비율
+  const ERR_MAX = 18;                                  // 한 칸에 쌓이는 오차 상한 (줄무늬·색 폭주 방지)
+  const err = new Float32Array(n * 3);
+  const lim = v => v > ERR_MAX ? ERR_MAX : v < -ERR_MAX ? -ERR_MAX : v;
+  for (let y = 0; y < rows; y++) {
+    const rev = y & 1, dir = rev ? -1 : 1;
+    for (let i = 0; i < cols; i++) {
+      const x = rev ? cols - 1 - i : i, p = y * cols + x, o = p * 3;
+      const l = Math.min(100, Math.max(0, lab[o] + lim(err[o]))), a = lab[o + 1] + lim(err[o + 1]), b = lab[o + 2] + lim(err[o + 2]);
+      const id = nearestLabCached(l, a, b);
+      idx[p] = id;
+      const bl = BLOCKS[id].lab;
+      let el = l - bl[0], ea = a - bl[1], eb = b - bl[2];
+      if (el * el + ea * ea + eb * eb < 4) continue;   // 거의 같은 색이면 오차를 넘기지 않음 (평평한 곳을 깨끗하게)
+      el *= kL; ea *= kC; eb *= kC;
+      const put = (xx, yy, f) => {
+        if (xx < 0 || xx >= cols || yy >= rows) return;
+        const q = (yy * cols + xx) * 3;
+        err[q] += el * f; err[q + 1] += ea * f; err[q + 2] += eb * f;
+      };
+      put(x + dir, y, 7 / 16); put(x - dir, y + 1, 3 / 16); put(x, y + 1, 5 / 16); put(x + dir, y + 1, 1 / 16);
+    }
+  }
+  return idx;
+}
+
+/* =========================================================
+   색 전환 부드럽게 (그라데이션 계단 만들기)
+   칸마다 따로 가장 가까운 블록을 고르면, 남색 → 하늘색처럼 부드러운 곳에서도
+   중간 블록을 건너뛰고 한 번에 크게 바뀌는 "가짜 경계"가 생김.
+   → 에너지 = 색 차이(각 칸) + λ × Σ 이웃 칸 사이의 "과한 점프"²
+     과한 점프 = (블록끼리 색 차이) − (원본 이웃 칸끼리 색 차이) − 여유값
+     원본에 실제 경계가 있으면 점프가 커도 벌점이 없음 → 윤곽은 그대로
+     점프를 제곱해서 벌점 → 큰 점프 하나보다 작은 점프 여러 개(중간 블록 계단)를 선호
+   ICM(칸마다 번갈아 가며 가장 좋은 후보로 바꾸기)을 몇 번 반복해서 줄임.
+   ========================================================= */
+const SMOOTH_K = 8;          // 칸마다 고려할 후보 블록 수
+const SMOOTH_SLACK = 3;      // 이 정도 점프는 벌점 없음 (ΔE)
+const SMOOTH_ITERS = 5;
+const candCache = new Map();
+var jumpTable = null;   // var: 시작할 때 updateBlockLabs()가 먼저 쓰므로
+// 색(Lab, 1단위 반올림)마다 후보 블록과 색 차이 점수
+function smoothCandidates(l, a, b) {
+  const li = Math.round(l), ai = Math.round(a), bi = Math.round(b);
+  const key = (li + 20) * 1048576 + (ai + 200) * 1024 + (bi + 200);
+  let c = candCache.get(key);
+  if (c) return c;
+  const { L, A, B, C, E, n } = pal;
+  const { w } = EASE[state.ease] || EASE.off;
+  const K = Math.min(SMOOTH_K, n), ks = [], ds = [];
+  let worst = 0;
+  labToOk(li, ai, bi, _okB, 0);
+  for (let k = 0; k < n; k++) {
+    if (w > 0 && !E[k]) continue;            // 쉬운 블록 우선이면 쉬운 블록 중에서만 바꿈
+    const d = COLOR_METRIC.mode === 'oklch'
+      ? lchDist(_okB[0], _okB[1], _okB[2], pal.OK[k * 3], pal.OK[k * 3 + 1], pal.OK[k * 3 + 2], 1, LCH_W.neutralC)
+      : Math.hypot(L[k] - li, A[k] - ai, B[k] - bi);
+    if (ks.length < K) { ks.push(k); ds.push(d); if (d > ds[worst]) worst = ks.length - 1; }
+    else if (d < ds[worst]) { ks[worst] = k; ds[worst] = d; worst = 0; for (let q = 1; q < K; q++) if (ds[q] > ds[worst]) worst = q; }
+  }
+  const ids = new Int32Array(ks.length), cost = new Float32Array(ks.length);
+  ks.forEach((k, q) => { ids[q] = pal.ids[k]; cost[q] = COLOR_METRIC.mode === 'oklch' ? lchDist(_okB[0], _okB[1], _okB[2], pal.OK[k * 3], pal.OK[k * 3 + 1], pal.OK[k * 3 + 2], 1, LCH_W.neutralC) : colorDist(li, ai, bi, L[k], A[k], B[k]); });
+  let bq = 0; for (let q = 1; q < cost.length; q++) if (cost[q] < cost[bq]) bq = q;
+  c = { ids, cost, best: bq };
+  candCache.set(key, c);
+  return c;
+}
+function smoothGrid(idx, colors, cols, rows, strength) {
+  const n = cols * rows;
+  if (!strength || n < 2) return idx;
+  const lambda = 0.08 + 0.5 * strength;
+  const lab = new Float32Array(n * 3);
+  for (let p = 0; p < n; p++) rgbToLab(clamp255(colors[p * 3]), clamp255(colors[p * 3 + 1]), clamp255(colors[p * 3 + 2]), lab, p * 3);
+  // 원본 이웃 칸끼리 색 차이 (오른쪽, 아래)
+  const sR = new Float32Array(n), sD = new Float32Array(n);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const p = y * cols + x, o = p * 3;
+    if (x + 1 < cols) { const q = o + 3; sR[p] = Math.hypot(lab[o] - lab[q], lab[o + 1] - lab[q + 1], lab[o + 2] - lab[q + 2]); }
+    if (y + 1 < rows) { const q = o + cols * 3; sD[p] = Math.hypot(lab[o] - lab[q], lab[o + 1] - lab[q + 1], lab[o + 2] - lab[q + 2]); }
+  }
+  const cand = new Array(n);
+  for (let p = 0; p < n; p++) {
+    const c = smoothCandidates(lab[p * 3], lab[p * 3 + 1], lab[p * 3 + 2]);
+    // 처음 고른 블록(어려운 블록을 남긴 경우 포함)도 후보에 넣음
+    if (!c.ids.includes(idx[p])) {
+      const bl = BLOCKS[idx[p]].lab;
+      const ids = Int32Array.from([...c.ids, idx[p]]), cost = Float32Array.from([...c.cost, colorDist(lab[p * 3], lab[p * 3 + 1], lab[p * 3 + 2], bl[0], bl[1], bl[2])]);
+      let bq = 0; for (let q = 1; q < cost.length; q++) if (cost[q] < cost[bq]) bq = q;
+      cand[p] = { ids, cost, best: bq };
+    } else cand[p] = c;
+  }
+  const out = Uint16Array.from(idx);
+  // 블록끼리 색 차이 표 (한 번만 계산)
+  const NB = BLOCKS.length;
+  if (!jumpTable || jumpTable.length !== NB * NB) {
+    jumpTable = new Float32Array(NB * NB);
+    for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) { const u = BLOCKS[i].lab, v = BLOCKS[j].lab; jumpTable[i * NB + j] = Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]); }
+  }
+  const JT = jumpTable;
+  const pen = (J, s) => { const e = J - s - SMOOTH_SLACK; return e > 0 ? lambda * e * e / 10 : 0; };
+  // 바뀐 칸의 이웃만 다시 봄
+  let dirty = new Uint8Array(n).fill(1), next = new Uint8Array(n);
+  for (let it = 0; it < SMOOTH_ITERS; it++) {
+    let changed = 0;
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const p = y * cols + x;
+      if (!dirty[p]) continue;
+      const c = cand[p], cur = out[p];
+      // 이웃이 모두 같은 블록이고 지금 블록이 색으로도 가장 좋으면 바꿀 이유 없음
+      if ((x === 0 || out[p - 1] === cur) && (x + 1 === cols || out[p + 1] === cur) && (y === 0 || out[p - cols] === cur) && (y + 1 === rows || out[p + cols] === cur) && c.ids[c.best] === cur) continue;
+      let best = cur, bestE = Infinity;
+      for (let q = 0; q < c.ids.length; q++) {
+        const id = c.ids[q], row = id * NB;
+        let e = c.cost[q];
+        if (x > 0) e += pen(JT[row + out[p - 1]], sR[p - 1]);
+        if (x + 1 < cols) e += pen(JT[row + out[p + 1]], sR[p]);
+        if (y > 0) e += pen(JT[row + out[p - cols]], sD[p - cols]);
+        if (y + 1 < rows) e += pen(JT[row + out[p + cols]], sD[p]);
+        if (e < bestE - 1e-6) { bestE = e; best = id; }
+      }
+      if (best !== out[p]) {
+        out[p] = best; changed++;
+        next[p] = 1; if (x > 0) next[p - 1] = 1; if (x + 1 < cols) next[p + 1] = 1; if (y > 0) next[p - cols] = 1; if (y + 1 < rows) next[p + cols] = 1;
+      }
+    }
+    if (!changed) break;
+    [dirty, next] = [next, dirty]; next.fill(0);
+  }
+  return out;
+}
+
+/* =========================================================
+   타일 (블록별로 한 번만 만들어서 캐시)
+   ========================================================= */
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function proceduralTile(b) {
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const g = c.getContext('2d'), id = g.createImageData(16, 16);
+  let seed = hashStr(b.tex) || 1;
+  const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return ((seed >>> 0) % 10000) / 10000; };
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    let f = 1 + (rnd() - 0.5) * 0.12;                 // 약한 노이즈
+    if (x === 0 || y === 0) f += 0.10;                 // 위·왼쪽 하이라이트
+    else if (x === 15 || y === 15) f -= 0.15;          // 아래·오른쪽 그림자
+    const o = (y * 16 + x) * 4;
+    id.data[o] = clamp255(b.rgb[0] * f); id.data[o + 1] = clamp255(b.rgb[1] * f); id.data[o + 2] = clamp255(b.rgb[2] * f); id.data[o + 3] = 255;
+  }
+  g.putImageData(id, 0, 0);
+  return c;
+}
+function getTile(bi, size) {
+  const key = bi * 4096 + size;
+  let t = tileCache.get(key);
+  if (t) return t;
+  const b = BLOCKS[bi];
+  const base = b.texCanvas || proceduralTile(b);
+  t = document.createElement('canvas'); t.width = t.height = size;
+  const g = t.getContext('2d');
+  g.fillStyle = `rgb(${b.rgb[0]},${b.rgb[1]},${b.rgb[2]})`; g.fillRect(0, 0, size, size); // 반투명 텍스처 대비 바탕
+  g.imageSmoothingEnabled = size < base.width; g.imageSmoothingQuality = 'high';
+  g.drawImage(base, 0, 0, size, size);
+  tileCache.set(key, t);
+  return t;
+}
+
+/* =========================================================
+   변환 실행
+   ========================================================= */
+let convertTimer = 0;
+function scheduleConvert() {
+  clearTimeout(convertTimer);
+  if (!src) return;
+  $('resultCard').classList.add('busy');
+  convertTimer = setTimeout(() => { try { convert(); } finally { $('resultCard').classList.remove('busy'); } }, 30);
+}
+
+function computeGrid() {
+  if (state.sizeMode === 'auto') {
+    if (!analysis) analysis = analyzeAuto(src);
+    if (analysis.kind === 'dot') {
+      const d = analysis.dot;
+      return { cols: d.cols, rows: d.rows, colors: sampleDot(src, d),
+        info: `자동 설정: ${d.cols} × ${d.rows} (도트 그림 감지 · 도트 한 칸 = ${d.s}px)` };
+    }
+    const g = gridForLong(analysis.photo.long, src.w, src.h);
+    return { ...g, colors: boxDownscale(src.data, 4, src.w, src.h, g.cols, g.rows), info: `자동 설정: ${g.cols} × ${g.rows} (사진)` };
+  }
+  let g;
+  if (state.sizeMode === 'custom') {
+    const cols = state.custom;
+    g = { cols, rows: Math.max(1, Math.round(cols * src.h / src.w)) };
+  } else g = gridForLong(PRESET_SIZES[state.sizeMode], src.w, src.h);
+  return { ...g, colors: boxDownscale(src.data, 4, src.w, src.h, g.cols, g.rows), info: `${g.cols} × ${g.rows}` };
+}
+
+function convert() {
+  if (!src) return null;
+  const t0 = performance.now();
+  if (pal.n === 0) {
+    setMsg($('resultMsg'), 'error', '사용할 블록이 하나도 없어요. 왼쪽 "사용할 블록"에서 카테고리를 하나 이상 선택해 주세요.');
+    $('out').width = $('out').height = 1; $('matCard').hidden = true; $('stats').innerHTML = ''; result = null;
+    $('dlPng').disabled = true; $('dlZip').hidden = true;
+    return null;
+  }
+  const g = computeGrid();
+  $('sizeInfo').textContent = g.info;
+  let idx = matchGrid(g.colors, g.cols, g.rows, state.dither);
+  if (state.dither === 'off' && state.smooth > 0) idx = smoothGrid(idx, g.colors, g.cols, g.rows, state.smooth);
+  result = { cols: g.cols, rows: g.rows, idx };
+  // 재료 번호: 많이 쓰는 블록부터 1, 2, 3 …
+  result.list = materialList();
+  result.num = new Int32Array(BLOCKS.length);
+  result.list.forEach((m, k) => { result.num[m.b.i] = k + 1; });
+  if (state.highlight >= 0 && !result.num[state.highlight]) state.highlight = -1;
+  const t1 = performance.now();
+  render();
+  const t2 = performance.now();
+  renderMaterials();
+  const total = g.cols * g.rows;
+  const warn = total > WARN_BLOCKS ? `총 블록 수가 ${fmt(WARN_BLOCKS)}개를 넘어요 (${fmt(total)}개). 실제로 짓기 어려울 수 있어요. 크기를 줄여 보세요.` : '';
+  setMsg($('resultMsg'), warn ? 'warn' : '', warn);
+  $('dlPng').disabled = false;
+  result.timing = { match: t1 - t0, render: t2 - t1, total: performance.now() - t0 };
+  updateDownloadLabel();
+  if (scrollAfterConvert) { scrollAfterConvert = false; if (!view.full) showWholeCanvas(); }
+  return result;
+}
+
+function cellSize(cols, rows, numbers, forExport) {
+  let cell = Math.max(MIN_CELL, Math.round(TARGET_PX / cols));
+  if (numbers) cell = Math.max(cell, NUM_CELL);
+  const side = forExport ? EXPORT_MAX_SIDE : MAX_CANVAS, area = forExport ? EXPORT_MAX_AREA : MAX_AREA;
+  cell = Math.min(cell, Math.floor(side / cols), Math.floor(side / rows), Math.floor(Math.sqrt(area / (cols * rows))));
+  return Math.max(1, cell);
+}
+const luminance = c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+// 번호·강조가 들어간 타일 (그릴 때마다 블록별로 한 번만 만듦)
+function labeledTile(bi, size, num, dim) {
+  if (!num && !dim) return getTile(bi, size);
+  const t = document.createElement('canvas'); t.width = t.height = size;
+  const g = t.getContext('2d');
+  g.drawImage(getTile(bi, size), 0, 0);
+  if (dim) { g.fillStyle = 'rgba(0,0,0,0.72)'; g.fillRect(0, 0, size, size); return t; }
+  if (size >= 9) {
+    const s = String(num);
+    const fs = Math.max(5, Math.floor(size * (s.length === 1 ? 0.62 : s.length === 2 ? 0.52 : 0.4)));
+    const darkText = luminance(BLOCKS[bi].rgb) > 140;
+    g.font = `700 ${fs}px system-ui, "Segoe UI", sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = Math.max(2, fs / 3.5);
+    g.strokeStyle = darkText ? 'rgba(255,255,255,.9)' : 'rgba(0,0,0,.9)';
+    g.fillStyle = darkText ? '#000' : '#fff';
+    const y = size / 2 + fs * 0.06;
+    g.strokeText(s, size / 2, y); g.fillText(s, size / 2, y);
+  }
+  return t;
+}
+function drawGrid(ctx, cols, rows, cell) {
+  const W = cols * cell, H = rows * cell;
+  ctx.save();
+  if (cell >= 6) {
+    ctx.fillStyle = 'rgba(0,0,0,.28)';
+    for (let x = 1; x < cols; x++) if (x % GRID_MAJOR) ctx.fillRect(x * cell, 0, 1, H);
+    for (let y = 1; y < rows; y++) if (y % GRID_MAJOR) ctx.fillRect(0, y * cell, W, 1);
+  }
+  ctx.fillStyle = 'rgba(225,30,30,.9)'; // 10칸마다 빨간 굵은 선 (세기 쉽게)
+  const lw = cell >= 12 ? 2 : 1;
+  for (let x = GRID_MAJOR; x < cols; x += GRID_MAJOR) ctx.fillRect(x * cell - (lw >> 1), 0, lw, H);
+  for (let y = GRID_MAJOR; y < rows; y += GRID_MAJOR) ctx.fillRect(0, y * cell - (lw >> 1), W, lw);
+  ctx.restore();
+}
+// 결과를 캔버스에 그림 (화면용·저장용 공통)
+function drawResult(cv, { numbers, grid, hl, extraH = 0, forExport = false }) {
+  const { cols, rows, idx } = result;
+  const cell = cellSize(cols, rows, numbers, forExport);
+  cv.width = cols * cell; cv.height = rows * cell + extraH;
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const tiles = new Map();
+  const tileFor = bi => {
+    let t = tiles.get(bi);
+    if (!t) { t = labeledTile(bi, cell, numbers ? result.num[bi] : 0, hl >= 0 && bi !== hl); tiles.set(bi, t); }
+    return t;
+  };
+  for (let y = 0, p = 0; y < rows; y++) for (let x = 0; x < cols; x++, p++) ctx.drawImage(tileFor(idx[p]), x * cell, y * cell);
+  if (grid) drawGrid(ctx, cols, rows, cell);
+  return cell;
+}
+function render() {
+  const hl = state.highlight;
+  const cv = $('out');
+  result.cell = drawResult(cv, { numbers: state.showNumbers, grid: state.showGrid, hl });
+  $('emptyState').hidden = true; $('resultBody').hidden = false;
+  viewAfterRender();
+  $('emptyState').hidden = true; $('resultBody').hidden = false;
+  $('hlBar').hidden = hl < 0;
+  if (hl >= 0) $('hlText').textContent = `#${result.num[hl]} ${BLOCKS[hl].name} 위치만 강조하고 있어요 (${fmt(result.list[result.num[hl] - 1].c)}개)`;
+}
+// 그림 전체가 창 안에 보이도록 스크롤
+function showWholeCanvas() {
+  const r = $('viewer').getBoundingClientRect();
+  if (r.top < 0 || r.bottom > window.innerHeight) $('viewer').scrollIntoView({ block: 'center' });
+}
+let scrollAfterConvert = false;
+function setHighlight(id) {
+  state.highlight = state.highlight === id ? -1 : id;
+  render();
+  for (const tr of $('matBody').children) tr.classList.toggle('hl', Number(tr.dataset.id) === state.highlight);
+}
+
+/* =========================================================
+   보기 (확대·축소·이동)
+   · 기본: 정해진 크기의 보기 칸 안에서만 확대/축소·이동 (다른 UI는 그대로)
+   · 크게 보기: 그림만 화면 전체에 표시, "원래대로" 버튼 또는 Esc로 돌아감
+   조작: 마우스 휠·두 손가락 = 확대/축소, 드래그 = 이동, 더블클릭 = 2배 확대, 키보드 + − 0
+   ========================================================= */
+const view = { s: 1, tx: 0, ty: 0, fitS: 1, cols: 0, rows: 0, w: 0, h: 0, full: false };
+function viewerBox() { const v = $('viewer'); return { W: v.clientWidth, H: v.clientHeight }; }
+function viewMinMax() {
+  const cell = result ? result.cell : 4;
+  return { min: Math.min(view.fitS * 0.5, 1), max: Math.max(view.fitS * 2, 56 / cell, 1) };
+}
+function applyView() {
+  const cv = $('out');
+  cv.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
+  const shownCell = result ? result.cell * view.s : 99;
+  $('zoomLevel').textContent = Math.round(view.s / view.fitS * 100) + '%';
+  $('zoomHint').textContent = state.showNumbers && result && shownCell < 13 ? '번호가 작으면 확대해 보세요 (휠·두 손가락·+ 버튼)' : '';
+}
+function clampView() {
+  const { W, H } = viewerBox(), iw = view.w * view.s, ih = view.h * view.s, m = 60;
+  // 그림이 보기 칸보다 작으면 가운데, 크면 가장자리가 너무 멀리 나가지 않게
+  view.tx = iw <= W ? (W - iw) / 2 : Math.min(m, Math.max(W - iw - m, view.tx));
+  view.ty = ih <= H ? (H - ih) / 2 : Math.min(m, Math.max(H - ih - m, view.ty));
+}
+function fitView() {
+  const { W, H } = viewerBox();
+  if (!view.w || !view.h || !W || !H) return;
+  view.fitS = Math.min((W - 16) / view.w, (H - 16) / view.h);
+  view.s = view.fitS;
+  clampView(); applyView();
+}
+function zoomAt(f, px, py) {
+  const { min, max } = viewMinMax();
+  const ns = Math.min(max, Math.max(min, view.s * f));
+  if (px === undefined) { const { W, H } = viewerBox(); px = W / 2; py = H / 2; }
+  view.tx = px - (px - view.tx) * (ns / view.s);
+  view.ty = py - (py - view.ty) * (ns / view.s);
+  view.s = ns; clampView(); applyView();
+}
+// 그림을 다시 그린 뒤: 같은 칸 수면 보던 위치·배율을 유지, 바뀌었으면 화면에 맞춤
+function viewAfterRender() {
+  const cv = $('out'), nw = cv.width, nh = cv.height;
+  const sameGrid = view.cols === result.cols && view.rows === result.rows && view.w;
+  const { W, H } = viewerBox();
+  if (sameGrid) {
+    const f = view.w / nw;           // 칸 크기가 바뀌어도 화면에 보이는 크기는 그대로
+    view.s *= f; view.fitS = Math.min((W - 16) / nw, (H - 16) / nh);
+    view.w = nw; view.h = nh; clampView(); applyView();
+  } else {
+    view.cols = result.cols; view.rows = result.rows; view.w = nw; view.h = nh;
+    cv.style.width = nw + 'px'; cv.style.height = nh + 'px';
+    fitView();
+  }
+  cv.style.width = nw + 'px'; cv.style.height = nh + 'px';
+}
+function setFullView(on) {
+  view.full = on;
+  document.body.classList.toggle('fullview', on);
+  $('zFull').hidden = on; $('zExit').hidden = !on;
+  // 보기 칸 크기가 바뀌므로 같은 부분이 보이도록 배율 조정 후 맞춤
+  requestAnimationFrame(() => fitView());
+}
+function initViewer() {
+  const v = $('viewer'), cv = $('out'), tip = $('tip');
+  const pts = new Map();
+  let drag = null, pinch = null, moved = false;
+  const rel = e => { const r = v.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const showTip = e => {
+    if (!result) return;
+    const r = cv.getBoundingClientRect();
+    const x = Math.floor((e.clientX - r.left) / r.width * result.cols), y = Math.floor((e.clientY - r.top) / r.height * result.rows);
+    if (x < 0 || y < 0 || x >= result.cols || y >= result.rows) { tip.style.display = 'none'; return; }
+    const b = BLOCKS[result.idx[y * result.cols + x]], no = result.num[b.i];
+    tip.textContent = `#${no} ${b.name} · (${x + 1}, ${y + 1})${b.face !== '전체' ? ` · ${b.face} 기준` : ''}`;
+    $('hoverInfo').textContent = `가로 ${x + 1}번째 · 세로 ${y + 1}번째 칸: ${no}번 ${b.name}`;
+    tip.style.display = 'block';
+    const tx = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    const ty = e.clientY + 18 + tip.offsetHeight > window.innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 18;
+    tip.style.left = Math.max(8, tx) + 'px'; tip.style.top = ty + 'px';
+  };
+  v.addEventListener('wheel', e => {
+    if (!result) return;
+    e.preventDefault();
+    const [px, py] = rel(e);
+    zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), px, py);
+  }, { passive: false });
+  v.addEventListener('pointerdown', e => {
+    if (!result || e.target.closest('.vctrl')) return;
+    v.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, rel(e));
+    moved = false;
+    if (pts.size === 1) drag = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty };
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 };
+      drag = null;
+    }
+    v.classList.add('grabbing');
+  });
+  v.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) { if (e.pointerType === 'mouse') showTip(e); return; }
+    pts.set(e.pointerId, rel(e));
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      view.tx += mx - pinch.mx; view.ty += my - pinch.my;
+      zoomAt(d / pinch.d, mx, my);
+      pinch = { d, mx, my }; moved = true;
+    } else if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+      view.tx = drag.tx + dx; view.ty = drag.ty + dy; clampView(); applyView();
+      tip.style.display = 'none';
+    }
+  });
+  const end = e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (!moved && e.type === 'pointerup') showTip(e);   // 터치·클릭: 칸 정보 보기
+    if (pts.size < 2) pinch = null;
+    if (pts.size === 1) { const p = [...pts.values()][0]; const r = v.getBoundingClientRect(); drag = { x: p[0] + r.left, y: p[1] + r.top, tx: view.tx, ty: view.ty }; }
+    if (!pts.size) { drag = null; v.classList.remove('grabbing'); }
+  };
+  v.addEventListener('pointerup', end);
+  v.addEventListener('pointercancel', end);
+  v.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !pts.size) tip.style.display = 'none'; });
+  v.addEventListener('dblclick', e => { if (!result || e.target.closest('.vctrl')) return; const [px, py] = rel(e); zoomAt(e.shiftKey ? 0.5 : 2, px, py); });
+  $('zIn').onclick = () => zoomAt(1.5);
+  $('zOut').onclick = () => zoomAt(1 / 1.5);
+  $('zFit').onclick = () => fitView();
+  $('zFull').onclick = () => setFullView(true);
+  $('zExit').onclick = () => setFullView(false);
+  window.addEventListener('keydown', e => {
+    if (!result || /INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName)) return;
+    if (e.key === 'Escape' && view.full) { setFullView(false); e.preventDefault(); }
+    else if (e.key === '+' || e.key === '=') zoomAt(1.5);
+    else if (e.key === '-' || e.key === '_') zoomAt(1 / 1.5);
+    else if (e.key === '0') fitView();
+  });
+  let rz = 0;
+  window.addEventListener("resize", () => {
+    cancelAnimationFrame(rz);
+    rz = requestAnimationFrame(() => {
+      if (!result) return;
+      // 맞춤 상태였으면 다시 맞추고, 확대 중이면 배율은 그대로 두고 위치만 보정 (휴대폰 주소창 때문에 생기는 resize 대비)
+      const wasFit = Math.abs(view.s - view.fitS) < 1e-4;
+      const { W, H } = viewerBox(); view.fitS = Math.min((W - 16) / view.w, (H - 16) / view.h);
+      if (wasFit) fitView(); else { clampView(); applyView(); }
+    });
+  });
+}
+
+/* =========================================================
+   재료 목록
+   ========================================================= */
+function setsText(c) {
+  const s = Math.floor(c / 64), r = c % 64;
+  if (!s) return `${r}개`;
+  return r ? `${s}세트 ${r}개` : `${s}세트`;
+}
+function materialList() {
+  const counts = new Uint32Array(BLOCKS.length);
+  for (const id of result.idx) counts[id]++;
+  const rows = [];
+  counts.forEach((c, i) => { if (c) rows.push({ b: BLOCKS[i], c }); });
+  rows.sort((a, b) => b.c - a.c || a.b.name.localeCompare(b.b.name, 'ko'));
+  return rows;
+}
+function renderMaterials() {
+  const rows = result.list;
+  const total = result.cols * result.rows;
+  const statHtml = `<span>총 블록 수 <b>${fmt(total)}</b>개</span><span>크기 <b>${result.cols} × ${result.rows}</b></span><span>블록 종류 <b>${rows.length}</b>가지</span>`;
+  $('stats').innerHTML = statHtml;
+  $('matStats').innerHTML = statHtml + `<span>세트 환산 <b>${setsText(total)}</b></span>`;
+  const tb = $('matBody'); tb.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  rows.forEach(({ b, c }, k) => {
+    const tr = document.createElement('tr');
+    tr.dataset.id = b.i; tr.title = '누르면 그림에서 이 블록 위치만 강조해요';
+    if (b.i === state.highlight) tr.classList.add('hl');
+    tr.insertAdjacentHTML('beforeend', `<td class="no">${k + 1}</td>`);
+    const td0 = document.createElement('td'); const cv = document.createElement('canvas'); cv.width = cv.height = 24;
+    cv.getContext('2d').drawImage(labeledTile(b.i, 24, k + 1, false), 0, 0); td0.appendChild(cv); tr.appendChild(td0);
+    tr.insertAdjacentHTML('beforeend', `<td>${esc(b.name)}</td><td class="face">${esc(b.face)}</td><td class="lv lv${costLevel(b)}">${COST_LABELS[costLevel(b)]}</td><td class="num">${fmt(c)}</td><td class="num">${setsText(c)}</td>`);
+    tr.addEventListener('click', () => setHighlight(b.i));
+    frag.appendChild(tr);
+  });
+  tb.appendChild(frag);
+  $('matCard').hidden = false;
+}
+function downloadCsv() {
+  if (!result) return;
+  saveBlob(csvBlob(), `${src.base}_재료목록.csv`);
+}
+/* =========================================================
+   내보내기 (최적화)
+   · 번호가 읽히는 최소 칸 크기(20px)로 그림 → 파일이 작고 빨리 만들어짐
+   · 한 장이 너무 크면(휴대폰 브라우저 한도 약 1,600만 픽셀) 구역별로 나눠서
+     [전체 지도 + 구역별 PNG(좌표·번호표 포함) + 재료목록.csv]을 ZIP 하나로 저장
+   ========================================================= */
+const EXPORT_CELL = 20;             // 저장 이미지의 한 칸 크기(px) — 3자리 번호도 읽히는 크기
+const EXPORT_CELL_STEPS = [20, 16, 14, 12]; // 한 장이 너무 커서 실패하면 이 순서로 줄여서 다시 시도
+const EXPORT_BIG_AREA = 120000000, EXPORT_BIG_SIDE = 32000; // PC 브라우저(크롬·엣지) 캔버스 한도 안쪽
+const EXPORT_SAFE_AREA = 16000000;  // 한 장 이미지 최대 픽셀 수 (iPhone Safari 한도 16.7M 이하)
+const SECTION = 64;                 // 구역 한 변의 칸 수 (64×64 = 1세트씩 64줄, 1280px)
+const EXPORT_FONT = 'system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+
+// 일부 영역(x0, y0부터 w×h칸)을 번호·격자와 함께 그림. 격자선과 눈금은 전체 기준 좌표
+function drawRegion(ctx, ox, oy, x0, y0, w, h, cell) {
+  ctx.imageSmoothingEnabled = false;
+  const tiles = new Map();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const bi = result.idx[(y0 + y) * result.cols + x0 + x];
+    let t = tiles.get(bi);
+    if (!t) { t = labeledTile(bi, cell, result.num[bi], false); tiles.set(bi, t); }
+    ctx.drawImage(t, ox + x * cell, oy + y * cell);
+  }
+  const W = w * cell, H = h * cell;
+  ctx.fillStyle = 'rgba(0,0,0,.28)';
+  for (let x = 1; x < w; x++) if ((x0 + x) % GRID_MAJOR) ctx.fillRect(ox + x * cell, oy, 1, H);
+  for (let y = 1; y < h; y++) if ((y0 + y) % GRID_MAJOR) ctx.fillRect(ox, oy + y * cell, W, 1);
+  ctx.fillStyle = 'rgba(225,30,30,.9)';
+  for (let x = 1; x < w; x++) if ((x0 + x) % GRID_MAJOR === 0) ctx.fillRect(ox + x * cell - 1, oy, 2, H);
+  for (let y = 1; y < h; y++) if ((y0 + y) % GRID_MAJOR === 0) ctx.fillRect(ox, oy + y * cell - 1, W, 2);
+}// 시트 한 장: 제목 + 좌표 눈금 + 그림 + 이 영역에 쓰인 블록 번호표
+function sheetLayout(w, h, cell, nItems) {
+  const pad = 20, axisL = 44, axisT = 26, headH = 70, itemW = 330, rowH = 32;
+  const W = Math.max(axisL + w * cell + pad * 2, itemW * 2 + pad * 2);
+  const per = Math.max(1, Math.floor((W - pad * 2) / itemW));
+  const ox = pad + axisL, oy = pad + headH + axisT;
+  const top = oy + h * cell + pad;
+  return { pad, itemW, rowH, W, per, ox, oy, top, H: top + 30 + Math.ceil(nItems / per) * rowH + pad };
+}
+function makeSheet(x0, y0, w, h, title, cell = EXPORT_CELL) {
+  const counts = new Map();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const bi = result.idx[(y0 + y) * result.cols + x0 + x]; counts.set(bi, (counts.get(bi) || 0) + 1); }
+  const items = [...counts.entries()].sort((a, b) => result.num[a[0]] - result.num[b[0]]);
+  const { pad, itemW, rowH, W, per, ox, oy, top, H } = sheetLayout(w, h, cell, items.length);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  if (!g || c.width !== W || c.height !== H) throw new Error('캔버스를 만들 수 없음');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.textBaseline = 'middle'; g.fillStyle = '#111';
+  g.font = `700 22px ${EXPORT_FONT}`; g.fillText(title, pad, pad + 16);
+  g.font = `14px ${EXPORT_FONT}`; g.fillStyle = '#555';
+  const whole = w === result.cols && h === result.rows;
+  g.fillText(whole
+    ? `${w} × ${h}칸 · 빨간 선 = ${GRID_MAJOR}칸마다 · 빨간 숫자 = 가로/세로 칸 번호 · 왼쪽 위가 (1, 1) · 1세트 = 64개`
+    : `가로 ${x0 + 1}~${x0 + w}, 세로 ${y0 + 1}~${y0 + h} (${w} × ${h}칸, 전체 ${result.cols} × ${result.rows}) · 빨간 선 = ${GRID_MAJOR}칸마다 · 왼쪽 위가 (1, 1)`, pad, pad + 46);
+  drawRegion(g, ox, oy, x0, y0, w, h, cell);
+  g.fillStyle = '#c0262d'; g.font = `700 13px ${EXPORT_FONT}`;
+  const ticks = (s, n) => { const a = []; for (let v = s + 1; v <= s + n; v++) if (v === s + 1 || v % GRID_MAJOR === 0) a.push(v); return a; };
+  g.textAlign = 'center'; for (const v of ticks(x0, w)) g.fillText(String(v), ox + (v - x0 - 0.5) * cell, oy - 12);
+  g.textAlign = 'right'; for (const v of ticks(y0, h)) g.fillText(String(v), ox - 6, oy + (v - y0 - 0.5) * cell);
+  g.textAlign = 'left';
+  g.fillStyle = '#e5e7eb'; g.fillRect(pad, top - 2, W - pad * 2, 2);
+  g.fillStyle = '#111'; g.font = `700 16px ${EXPORT_FONT}`;
+  const n = w * h;
+  g.fillText(`${whole ? '필요한 블록' : '이 구역에 필요한 블록'}: ${items.length}종류 · ${fmt(n)}개 (${setsText(n)}) · 번호 = 그림 속 숫자`, pad, top + 16);
+  items.forEach(([bi, cnt], k) => {
+    const x = pad + (k % per) * itemW, y = top + 30 + Math.floor(k / per) * rowH;
+    g.drawImage(labeledTile(bi, 26, result.num[bi], false), x, y + 3);
+    g.strokeStyle = 'rgba(0,0,0,.25)'; g.strokeRect(x + .5, y + 3.5, 25, 25);
+    g.fillStyle = '#111'; g.font = `700 14px ${EXPORT_FONT}`;
+    const head = `${result.num[bi]}. `; g.fillText(head, x + 33, y + 16);
+    const hw = g.measureText(head).width;
+    g.font = `14px ${EXPORT_FONT}`;
+    let label = `${BLOCKS[bi].name}  ${fmt(cnt)}개${cnt >= 64 ? ` (${setsText(cnt)})` : ''}`;
+    while (g.measureText(label).width > itemW - 44 - hw && label.length > 4) label = label.slice(0, -2) + '…';
+    g.fillText(label, x + 33 + hw, y + 16);
+  });
+  return c;
+}
+// 한 장으로 만들 수 있는 칸 크기 후보 (큰 것부터, 브라우저 한도 안쪽만)
+function singleCellSteps() {
+  const steps = EXPORT_CELL_STEPS.filter(cell => {
+    const L = sheetLayout(result.cols, result.rows, cell, result.list.length);
+    return L.W <= EXPORT_BIG_SIDE && L.H <= EXPORT_BIG_SIDE && L.W * L.H <= EXPORT_BIG_AREA;
+  });
+  return steps.length ? steps : [EXPORT_CELL_STEPS[EXPORT_CELL_STEPS.length - 1]];
+}// 전체 지도: 작은 칸 + 구역 경계와 구역 이름
+function makeOverview(secs) {
+  const cell = Math.max(2, Math.min(8, Math.floor(1400 / Math.max(result.cols, result.rows))));
+  const pad = 20, headH = 60;
+  const c = document.createElement('canvas'); c.width = result.cols * cell + pad * 2; c.height = result.rows * cell + pad * 2 + headH;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.imageSmoothingEnabled = false;
+  for (let y = 0; y < result.rows; y++) for (let x = 0; x < result.cols; x++) {
+    g.fillStyle = `rgb(${BLOCKS[result.idx[y * result.cols + x]].rgb})`;
+    g.fillRect(pad + x * cell, pad + headH + y * cell, cell, cell);
+  }
+  g.fillStyle = '#111'; g.textBaseline = 'middle'; g.font = `700 20px ${EXPORT_FONT}`;
+  g.fillText(`전체 지도 · ${result.cols} × ${result.rows}칸 · 구역 ${secs.length}개 (구역마다 PNG 한 장)`, pad, pad + 14);
+  g.font = `14px ${EXPORT_FONT}`; g.fillStyle = '#555';
+  g.fillText(`총 ${fmt(result.cols * result.rows)}개 (${setsText(result.cols * result.rows)}) · ${result.list.length}종류 · 전체 재료는 재료목록.csv`, pad, pad + 40);
+  g.lineWidth = 2; g.strokeStyle = '#e11d2a'; g.textAlign = 'center';
+  for (const s of secs) {
+    const x = pad + s.x0 * cell, y = pad + headH + s.y0 * cell, w = s.w * cell, h = s.h * cell;
+    g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    const fs = Math.max(12, Math.min(40, Math.floor(Math.min(w, h) / 3)));
+    g.font = `800 ${fs}px ${EXPORT_FONT}`; g.lineWidth = Math.max(3, fs / 6); g.strokeStyle = 'rgba(255,255,255,.95)'; g.fillStyle = '#e11d2a';
+    g.strokeText(s.name, x + w / 2, y + h / 2); g.fillText(s.name, x + w / 2, y + h / 2);
+    g.lineWidth = 2; g.strokeStyle = '#e11d2a';
+  }
+  return c;
+}
+function exportPlan() {
+  // 휴대폰에서도 안전한 크기인지 (아니면 구역별 ZIP 버튼도 같이 보여 줌)
+  const L = sheetLayout(result.cols, result.rows, EXPORT_CELL, result.list.length);
+  const phoneSafe = L.W * L.H <= EXPORT_SAFE_AREA;
+  const secs = [], nx = Math.ceil(result.cols / SECTION), ny = Math.ceil(result.rows / SECTION);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x0 = i * SECTION, y0 = j * SECTION;
+    secs.push({ x0, y0, w: Math.min(SECTION, result.cols - x0), h: Math.min(SECTION, result.rows - y0), name: String.fromCharCode(65 + j) + (i + 1) });
+  }
+  return { phoneSafe, single: phoneSafe, secs };
+}function updateDownloadLabel() {
+  if (!result) return;
+  const plan = exportPlan();
+  $('dlPng').textContent = 'PNG 한 장으로 다운로드 (번호표 포함)';
+  $('dlZip').hidden = plan.phoneSafe;
+  $('dlZip').textContent = `구역별로 나눠 받기 (ZIP, ${plan.secs.length}구역)`;
+}const canvasToBlob = cv => new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('PNG 실패')), 'image/png'));
+// ZIP (무압축 저장 방식, PNG는 이미 압축돼 있어서 충분)
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  const now = new Date(), dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)), dd = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate());
+  for (const f of files) {
+    const data = new Uint8Array(await f.blob.arrayBuffer()), name = enc.encode(f.name), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, dt, true); lh.setUint16(12, dd, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+    lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh, name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, dt, true); ch.setUint16(14, dd, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+    ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+    central.push(ch, name);
+    offset += 30 + name.length + data.length;
+  }
+  const cSize = central.reduce((s, p) => s + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+function csvBlob() {
+  const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+  const lines = [['번호', '블록', '텍스처 ID', '기준 면', '구하기', '개수', '세트(64개)', '남는 개수', '세트 환산'].map(q).join(',')];
+  result.list.forEach(({ b, c }, k) => lines.push([k + 1, b.name, b.tex, b.face, COST_LABELS[costLevel(b)], c, Math.floor(c / 64), c % 64, setsText(c)].map(q).join(',')));
+  lines.push(['', '합계', '', '', '', result.cols * result.rows, '', '', `${result.cols} × ${result.rows}`].map(q).join(','));
+  return new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+}
+let exporting = false;
+async function exportDownload(mode) {
+  if (!result || exporting) return;
+  exporting = true;
+  const btn = mode === 'zip' ? $('dlZip') : $('dlPng'), label = btn.textContent;
+  $('dlPng').disabled = $('dlZip').disabled = true;
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  try {
+    const base = src.base;
+    if (mode !== 'zip') {
+      // 한 장: 큰 칸부터 시도, 브라우저가 못 만들면 칸을 줄여서 다시
+      let ok = false, used = 0;
+      for (const cell of singleCellSteps()) {
+        btn.textContent = `PNG 만드는 중… (한 칸 ${cell}px)`; await tick();
+        try {
+          const blob = await canvasToBlob(makeSheet(0, 0, result.cols, result.rows, `${base} · 마인크래프트 블록 설계도`, cell));
+          saveBlob(blob, `${base}_minecraft.png`); ok = true; used = cell; break;
+        } catch (e) { console.warn('한 장 저장 실패, 칸을 줄여서 다시 시도', cell, e); }
+      }
+      if (!ok) throw new Error('한 장 저장 실패');
+      setMsg($('resultMsg'), 'info', `PNG 한 장으로 저장했어요${used < EXPORT_CELL ? ` (그림이 커서 한 칸을 ${used}px로 줄였어요. 번호는 확대해서 보세요)` : ''}.`);
+    } else {
+      const plan = exportPlan(), files = [];
+      btn.textContent = '전체 지도 만드는 중…'; await tick();
+      files.push({ name: `00_전체지도.png`, blob: await canvasToBlob(makeOverview(plan.secs)) });
+      for (let k = 0; k < plan.secs.length; k++) {
+        const s = plan.secs[k];
+        btn.textContent = `구역 PNG 만드는 중… ${k + 1}/${plan.secs.length}`; await tick();
+        files.push({ name: `${String(k + 1).padStart(2, '0')}_구역_${s.name}.png`, blob: await canvasToBlob(makeSheet(s.x0, s.y0, s.w, s.h, `${base} · 구역 ${s.name}`)) });
+      }
+      files.push({ name: '재료목록.csv', blob: csvBlob() });
+      btn.textContent = 'ZIP 묶는 중…'; await tick();
+      saveBlob(await makeZip(files), `${base}_minecraft.zip`);
+      setMsg($('resultMsg'), 'info', `ZIP을 저장했어요. 전체 지도 1장 + 구역 ${plan.secs.length}장 + 재료목록.csv가 들어 있어요.`);
+    }
+  } catch (e) {
+    console.error(e);
+    setMsg($('resultMsg'), 'error', mode === 'zip'
+      ? '저장 파일을 만들지 못했어요. 메모리가 부족할 수 있어요. 크기를 줄이거나 다른 브라우저에서 시도해 주세요.'
+      : '이 기기에서는 그림이 너무 커서 한 장으로 만들지 못했어요. "구역별로 나눠 받기 (ZIP)"를 쓰거나 크기를 줄여 주세요.');
+    if (mode !== 'zip') $('dlZip').hidden = false;
+  } finally {
+    exporting = false; $('dlPng').disabled = $('dlZip').disabled = false; btn.textContent = label;
+  }
+}
+function saveBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* =========================================================
+   사진 불러오기
+   ========================================================= */
+function loadImageFile(file) {
+  if (!file) return;
+  if (file.type && !file.type.startsWith('image/')) {
+    setMsg($('loadMsg'), 'error', `"${esc(file.name)}"은(는) 이미지 파일이 아니에요. JPG, PNG, GIF, WEBP 사진을 올려 주세요.`);
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    try { setSourceImage(img, file.name); $('srcThumb').src = url; }
+    catch (e) { console.error(e); setMsg($('loadMsg'), 'error', '사진을 처리하지 못했어요. 다른 사진으로 다시 시도해 주세요.'); }
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    setMsg($('loadMsg'), 'error', `"${esc(file.name)}" 사진을 불러오지 못했어요. 파일이 손상되었거나 이 브라우저가 지원하지 않는 형식(예: HEIC)일 수 있어요. JPG나 PNG로 바꿔서 올려 주세요.`);
+  };
+  img.src = url;
+}
+function setSourceImage(img, name) {
+  const ow = img.naturalWidth || img.width, oh = img.naturalHeight || img.height;
+  if (!ow || !oh) throw new Error('빈 이미지');
+  const sc = Math.min(1, MAX_SOURCE / Math.max(ow, oh));
+  const w = Math.max(1, Math.round(ow * sc)), h = Math.max(1, Math.round(oh * sc));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);   // 투명 배경은 흰색 위에 합성
+  ctx.imageSmoothingEnabled = sc < 1; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, w, h);
+  src = { w, h, data: ctx.getImageData(0, 0, w, h).data, name, base: (name || 'image').replace(/\.[^.]+$/, '') };
+  analysis = null;
+  scrollAfterConvert = true;
+  $('srcRow').classList.add('show');
+  $('srcInfo').innerHTML = `<b>${esc(name || '이미지')}</b><br>${ow} × ${oh}px`;
+  setMsg($('loadMsg'), sc < 1 ? 'info' : '', sc < 1 ? `사진이 커서 ${w} × ${h}px로 줄여서 처리해요.` : '');
+  scheduleConvert();
+}
+
+/* =========================================================
+   실제 텍스처 불러오기
+   ========================================================= */
+function loadBitmap(file) {
+  if (window.createImageBitmap) return createImageBitmap(file);
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { res(im); URL.revokeObjectURL(u); }; im.onerror = () => { rej(new Error('load')); URL.revokeObjectURL(u); };
+    im.src = u;
+  });
+}
+function analyzeTexture(bmp, tint) {
+  const w = bmp.width, h = bmp.height;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
+  const id = g.getImageData(0, 0, w, h), d = id.data;
+  let r = 0, gg = 0, b = 0, a = 0;
+  for (let p = 0; p < d.length; p += 4) {
+    if (tint) { d[p] = d[p] * tint[0] / 255; d[p + 1] = d[p + 1] * tint[1] / 255; d[p + 2] = d[p + 2] * tint[2] / 255; }
+    const al = d[p + 3]; if (!al) continue;
+    r += d[p] * al; gg += d[p + 1] * al; b += d[p + 2] * al; a += al;
+  }
+  if (!a) throw new Error('투명한 텍스처');
+  if (tint) g.putImageData(id, 0, 0);
+  const fs = Math.min(w, h); // 애니메이션 텍스처(세로로 긴 이미지)는 첫 프레임만 그림에 사용
+  const frame = document.createElement('canvas'); frame.width = frame.height = fs;
+  frame.getContext('2d').drawImage(c, 0, 0, fs, fs, 0, 0, fs, fs);
+  return { rgb: [Math.round(r / a), Math.round(gg / a), Math.round(b / a)], frame };
+}
+async function loadTextureFolder(fileList) {
+  const files = Array.from(fileList || []).filter(f => /\.png$/i.test(f.name));
+  if (!files.length) {
+    setMsg($('texMsg'), 'error', 'PNG 파일을 찾지 못했어요. 마인크래프트 리소스의 assets/minecraft/textures/block 폴더를 선택해 주세요.');
+    return;
+  }
+  let pool = files.filter(f => /textures[\\/]block[\\/]/i.test(f.webkitRelativePath || ''));
+  if (!pool.length) pool = files;
+  const map = new Map();
+  for (const f of pool) { const k = f.name.toLowerCase().replace(/\.png$/i, ''); if (!map.has(k)) map.set(k, f); }
+  setMsg($('texMsg'), 'info', '텍스처를 읽는 중이에요…');
+  const missing = [], done = [];
+  await Promise.all(BLOCKS.map(async b => {
+    const f = map.get(b.tex);
+    if (!f) { missing.push(b); return; }
+    try {
+      const bmp = await loadBitmap(f);
+      const r = analyzeTexture(bmp, b.tex === 'grass_block_top' ? GRASS_TINT : null);
+      done.push([b, r]);
+    } catch (e) { missing.push(b); }
+  }));
+  if (!done.length) {
+    setMsg($('texMsg'), 'error', '선택한 폴더에서 블록 텍스처를 하나도 찾지 못했어요. 폴더가 assets/minecraft/textures/block 인지 확인해 주세요. (내장 색을 계속 사용해요)');
+    return;
+  }
+  resetTextures(false);
+  for (const [b, r] of done) { b.rgb = r.rgb; b.texCanvas = r.frame; }
+  texturesLoaded = true;
+  updateBlockLabs(); tileCache.clear(); buildPalette(); refreshPaletteUI();
+  $('texReset').hidden = false;
+  let html = `텍스처 ${done.length}개를 불러왔어요. 실제 텍스처의 평균 색으로 다시 변환했어요.`;
+  let type = 'info';
+  if (missing.length) {
+    type = 'warn';
+    missing.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    const names = missing.slice(0, 12).map(b => `${esc(b.name)}(${b.tex}.png)`).join(', ');
+    html += `<br>폴더에 없는 블록 ${missing.length}개는 내장 색으로 그려요: ${names}${missing.length > 12 ? ' 외' : ''}`;
+  }
+  setMsg($('texMsg'), type, html);
+  scheduleConvert();
+}
+function resetTextures(rerender = true) {
+  for (const b of BLOCKS) { b.rgb = b.base.slice(); b.texCanvas = null; }
+  texturesLoaded = false;
+  if (rerender) {
+    updateBlockLabs(); tileCache.clear(); buildPalette(); refreshPaletteUI();
+    $('texReset').hidden = true; setMsg($('texMsg'), 'info', '내장 색으로 되돌렸어요.');
+    scheduleConvert();
+  }
+}
+
+/* =========================================================
+   화면 구성 & 이벤트
+   ========================================================= */
+function refreshPaletteUI() {
+  for (const c of CATS) $('cat_' + c.key).checked = state.cats[c.key];
+  $('optGravity').checked = state.gravity; $('optEasy').checked = state.easy; $('optBusy').checked = state.noBusy;
+  $('palCount').textContent = `${pal.n}종 사용 중 / 전체 ${BLOCKS.length}종`;
+  if (pal.n === 0) setMsg($('palMsg'), 'error', '카테고리를 전부 해제했어요. 최소 하나는 선택해야 변환할 수 있어요.');
+  else if (pal.n < 8) setMsg($('palMsg'), 'warn', `사용할 수 있는 블록이 ${pal.n}종뿐이라 색이 많이 달라질 수 있어요.`);
+  else setMsg($('palMsg'), '', '');
+  if ($('palDetails').open) renderPalGrid();
+}
+function renderPalGrid() {
+  const catLabel = Object.fromEntries(CATS.map(c => [c.key, c.label]));
+  $('palGrid').innerHTML = Array.from(pal.ids).map(id => {
+    const b = BLOCKS[id];
+    return `<div><i style="background:rgb(${b.rgb.join(',')})"></i>${esc(b.name)}<em>${esc(catLabel[b.cat])} · ${esc(b.face)} · ${COST_LABELS[costLevel(b)]}</em></div>`;
+  }).join('') || '<div>선택된 블록이 없어요.</div>';
+}
+function onPaletteChange() { buildPalette(); refreshPaletteUI(); scheduleConvert(); }
+
+function initUI() {
+  $('catBox').innerHTML = CATS.map(c => `<label><input type="checkbox" id="cat_${c.key}"> ${c.label}</label>`).join('');
+  for (const c of CATS) $('cat_' + c.key).addEventListener('change', e => { state.cats[c.key] = e.target.checked; onPaletteChange(); });
+  $('optGravity').addEventListener('change', e => { state.gravity = e.target.checked; onPaletteChange(); });
+  $('optEasy').addEventListener('change', e => { state.easy = e.target.checked; onPaletteChange(); });
+  $('optBusy').addEventListener('change', e => { state.noBusy = e.target.checked; onPaletteChange(); });
+  const preset = (cats, gravity, easy, noBusy) => {
+    for (const c of CATS) state.cats[c.key] = cats === 'all' || cats.includes(c.key);
+    state.gravity = gravity; state.easy = easy; state.noBusy = noBusy; onPaletteChange();
+  };
+  $('presetAll').onclick = () => preset('all', true, false, false);
+  $('presetEasy').onclick = () => preset(['color', 'stone', 'nature', 'wood', 'mineral', 'nether', 'special'], false, true, true);
+  $('presetColor').onclick = () => preset(['color'], false, false, true);
+  $('palDetails').addEventListener('toggle', () => { if ($('palDetails').open) renderPalGrid(); });
+
+  // 크기
+  $('sizeBtns').addEventListener('click', e => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    state.sizeMode = btn.dataset.mode;
+    for (const b of $('sizeBtns').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === btn));
+    $('customBox').classList.toggle('show', state.sizeMode === 'custom');
+    if (state.sizeMode !== 'custom') $('customErr').textContent = '';
+    if (state.sizeMode === 'auto' && src && !analysis) $('sizeInfo').textContent = '자동 크기 계산 중…';
+    scheduleConvert();
+  });
+  const setCustom = (v, from) => {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < SIZE_MIN || n > SIZE_MAX) {
+      $('customErr').textContent = `가로 칸 수는 ${SIZE_MIN}~${SIZE_MAX} 사이의 정수로 입력해 주세요.`;
+      return;
+    }
+    $('customErr').textContent = '';
+    state.custom = n;
+    if (from !== 'num') $('customNum').value = n;
+    if (from !== 'range') $('customRange').value = n;
+    scheduleConvert();
+  };
+  $('customNum').addEventListener('input', e => setCustom(e.target.value, 'num'));
+  $('customRange').addEventListener('input', e => setCustom(e.target.value, 'range'));
+  const DITHER_NOTES = {
+    off: '',
+    pattern: '비슷한 색 블록 몇 개를 규칙적인 무늬로 섞어요. 평평한 곳은 그대로 두고, 무늬가 일정해서 실제로 짓기 쉬워요.',
+    diffuse: '사진처럼 자연스럽게 섞어요. 무늬가 불규칙해서 멀리서 보면 더 부드러워요.',
+  };
+  const setDither = mode => {
+    state.dither = mode;
+    for (const b of $('ditherBtns').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.dither === mode));
+    $('ditherBox').classList.toggle('show', mode !== 'off');
+    $('ditherNote').textContent = DITHER_NOTES[mode];
+    $('smoothNote').textContent = mode === 'off' ? '남색 → 짙은 파랑 → 파랑 → 하늘색처럼 사이 색을 채워요. 원본의 진짜 윤곽은 그대로 둬요. 0%면 꺼져요.' : '디더링을 쓰는 동안에는 디더링이 색 사이를 섞어 주기 때문에 이 기능은 쉬어요.';
+    $('smoothRow').classList.toggle('busy', mode !== 'off');
+    scheduleConvert();
+  };
+  $('smoothStr').addEventListener('input', e => {
+    state.smooth = Number(e.target.value) / 100; $('smoothVal').textContent = e.target.value + '%'; scheduleConvert();
+  });
+  $('ditherBtns').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setDither(b.dataset.dither); });
+  $('ditherStr').addEventListener('input', e => {
+    state.ditherStrength = Number(e.target.value) / 100; $('ditherStrVal').textContent = e.target.value + '%';
+    pairCache.clear(); coarseCache.clear(); scheduleConvert();
+  });
+
+  // 업로드
+  const drop = $('drop'), fi = $('fileInput');
+  drop.addEventListener('click', () => fi.click());
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fi.click(); } });
+  fi.addEventListener('change', () => { loadImageFile(fi.files[0]); fi.value = ''; });
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => {
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files[0];
+    if (f) loadImageFile(f);
+    else setMsg($('loadMsg'), 'error', '파일을 찾지 못했어요. 컴퓨터에 저장된 사진 파일을 끌어다 놓아 주세요.');
+  });
+
+  // 텍스처
+  $('texBtn').onclick = () => $('texInput').click();
+  $('texInput').addEventListener('change', e => { loadTextureFolder(e.target.files).catch(err => { console.error(err); setMsg($('texMsg'), 'error', '텍스처를 읽는 중 문제가 생겼어요. 다시 시도해 주세요.'); }); e.target.value = ''; });
+  $('texReset').onclick = () => resetTextures(true);
+
+  // 다운로드
+  $('dlPng').onclick = () => exportDownload('single');
+  $('dlZip').onclick = () => exportDownload('zip');
+  $('dlCsv').onclick = downloadCsv;
+
+  // 구하기 쉬운 블록 우선 강도
+  $('easeBtns').addEventListener('click', e => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    state.ease = btn.dataset.ease;
+    for (const b of $('easeBtns').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === btn));
+    clearMatchCaches(); scheduleConvert();
+  });
+  // 번호·격자·확대 (다시 매칭하지 않고 그리기만 다시)
+  const redraw = () => { if (result) render(); };
+  $('optNum').addEventListener('change', e => { state.showNumbers = e.target.checked; redraw(); });
+  $('optGrid').addEventListener('change', e => { state.showGrid = e.target.checked; redraw(); });
+  $('hlClear').onclick = () => setHighlight(state.highlight);
+
+  initViewer();
+
+  $('dlPng').disabled = true;
+  buildPalette(); refreshPaletteUI();
+}
+initUI();
+</script>
+</body>
+</html>
